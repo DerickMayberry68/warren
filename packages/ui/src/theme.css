@@ -1,0 +1,26 @@
+/*
+ * Warren brand colors, shared by every app that uses @warren/ui.
+ * Import after `@import "tailwindcss";` so classes like `text-muted`,
+ * `border-line/25` and `bg-ink` exist, and so Tailwind scans the shared
+ * components in this package for the classes they use.
+ */
+@source "./";
+
+@theme {
+  --color-ink: #17130f; /* body text, primary buttons, dark surfaces */
+  --color-ink-hover: #3a2a20;
+  --color-cream: #f7f0e2; /* text on ink */
+  --color-sand: #f4efe5; /* page background, inset areas */
+  --color-paper: #fffaf0; /* panels and cards */
+  --color-line: #2a2119; /* borders and dividers, used with an opacity such as /15 or /25 */
+  --color-muted: #6a5b50; /* secondary text */
+  --color-accent: #8f3f21; /* rust: eyebrows, focus rings, highlights */
+  --color-danger: #762f19; /* error text */
+  --color-ember: #d9762a; /* brand orange */
+  --color-urgent: #a43c26; /* urgent job edge */
+  --color-waiting: #a46c23; /* "waiting on" notes */
+  --color-booking: #9e6d38; /* scheduled booking edge and badge */
+  --color-booking-ink: #5f3d17; /* text on booking badges */
+  --color-route: #963c21; /* route line and stop markers; matches the map line in lib/google-routing.ts */
+  --color-drop-target: #f4e6d4; /* shop board column while a card is dragged over it */
+}

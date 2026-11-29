@@ -1,32 +1,43 @@
 import type { ComponentPropsWithoutRef } from "react";
 import { cn } from "../utils/cn";
 
-type ButtonProps = ComponentPropsWithoutRef<"button"> & {
-  variant?: "primary" | "secondary" | "ghost";
-};
+export type ButtonVariant = "primary" | "secondary" | "link";
+export type ButtonSize = "sm" | "md" | "lg";
+
+const focus = "focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent";
 
 const variants = {
-  primary: "bg-foreground text-background hover:opacity-90",
-  secondary:
-    "border border-black/10 bg-white text-foreground hover:bg-black/[0.03] dark:border-white/15 dark:bg-white/5 dark:hover:bg-white/10",
-  ghost: "text-foreground hover:bg-black/[0.04] dark:hover:bg-white/10",
+  primary: "bg-ink text-cream hover:bg-ink-hover",
+  secondary: "border border-line/25 bg-white text-ink hover:bg-sand",
 };
 
-export function Button({
-  className,
-  variant = "primary",
-  type = "button",
-  ...props
-}: ButtonProps) {
-  return (
-    <button
-      className={cn(
-        "inline-flex h-10 items-center justify-center rounded-md px-4 text-sm font-medium transition disabled:pointer-events-none disabled:opacity-50",
-        variants[variant],
-        className,
-      )}
-      type={type}
-      {...props}
-    />
+const sizes = {
+  // min-h rather than h so a long label can wrap without spilling out.
+  sm: "min-h-9 px-3 py-1.5 text-sm",
+  md: "min-h-11 px-4 py-2 text-sm",
+  lg: "min-h-12 px-5 py-2",
+};
+
+/**
+ * The classes for a button. Use this directly to style a link (`<Link>` or `<a>`)
+ * as a button; use `<Button>` for real buttons.
+ */
+export function buttonStyles({ variant = "primary", size = "md" }: { variant?: ButtonVariant; size?: ButtonSize } = {}) {
+  if (variant === "link") return cn(focus, "text-sm font-medium underline underline-offset-4 disabled:opacity-60");
+  return cn(
+    focus,
+    "inline-flex items-center justify-center gap-2 rounded-md font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50",
+    variants[variant],
+    sizes[size],
   );
+}
+
+type ButtonProps = ComponentPropsWithoutRef<"button"> & {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+};
+
+/** Defaults to `type="button"`; pass `type="submit"` for a form's submit button. */
+export function Button({ className, variant, size, type = "button", ...props }: ButtonProps) {
+  return <button type={type} className={cn(buttonStyles({ variant, size }), className)} {...props} />;
 }

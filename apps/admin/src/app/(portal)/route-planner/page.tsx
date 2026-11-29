@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Button, Field, Select } from "@warren/ui";
 import { requireStaff } from "@/lib/auth";
 import { routingConfigured } from "@/lib/google-routing";
 import { routeVisits } from "@/lib/route-visits";
@@ -37,7 +38,7 @@ export default async function RoutePlannerPage({ searchParams }: {
       <div>
         <p className="portal-eyebrow">Field dispatch</p>
         <h1 className="text-3xl font-semibold">Route planner</h1>
-        <p className="mt-2 text-sm text-[#6a5b50]">Review the week, then map a day of scheduled field visits for one crew.</p>
+        <p className="mt-2 text-sm text-muted">Review the week, then map a day of scheduled field visits for one crew.</p>
       </div>
       <Link href={`/schedule?week=${monday}`} className="text-sm underline underline-offset-4">Open schedule</Link>
     </header>
@@ -55,7 +56,7 @@ export default async function RoutePlannerPage({ searchParams }: {
         {Array.from({ length: 7 }, (_, index) => shiftDay(monday, index)).map(date => {
           const count = crewWeek.filter(visit => centralInput(visit.start).startsWith(date)).length;
           return <Link key={date} href={href(date)} aria-current={day === date ? "date" : undefined}
-            className={`rounded-md border px-3 py-2 text-sm ${day === date ? "border-[#17130f] bg-[#17130f] text-white" : "border-[#2a2119]/20"}`}>
+            className={`rounded-md border px-3 py-2 text-sm ${day === date ? "border-ink bg-ink text-white" : "border-line/20"}`}>
             <span className="block font-semibold">{formatDay(date)}</span>
             <span className="block text-xs opacity-80">{count} {count === 1 ? "visit" : "visits"}</span>
           </Link>;
@@ -66,16 +67,16 @@ export default async function RoutePlannerPage({ searchParams }: {
     <div className="mt-6 flex flex-wrap items-end justify-between gap-3">
       <div>
         <h2 className="text-xl font-semibold">{formatDay(day)}</h2>
-        <p className="text-sm text-[#6a5b50]">{selected.length} scheduled field {selected.length === 1 ? "visit" : "visits"} · Central Time</p>
+        <p className="text-sm text-muted">{selected.length} scheduled field {selected.length === 1 ? "visit" : "visits"} · Central Time</p>
       </div>
       {isAdmin && <form action="/route-planner" className="flex flex-wrap items-end gap-2">
         <input type="hidden" name="day" value={day} />
-        <label className="grid gap-1 text-sm font-medium">Crew lead
-          <select key={lead} name="lead" defaultValue={lead} className="max-w-full rounded-md border border-[#2a2119]/25 bg-white px-3 py-2">
+        <Field label="Crew lead">
+          <Select key={lead} name="lead" defaultValue={lead}>
             {options.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
-          </select>
-        </label>
-        <button className="rounded-md border border-[#2a2119]/25 px-3 py-2 text-sm font-semibold">Show crew</button>
+          </Select>
+        </Field>
+        <Button type="submit" variant="secondary">Show crew</Button>
       </form>}
     </div>
 

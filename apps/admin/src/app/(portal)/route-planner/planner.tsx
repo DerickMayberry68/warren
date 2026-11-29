@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { ExternalLink, MapPinned, Route } from "lucide-react";
 import { useActionState, useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { Alert, Button, buttonStyles, Field, Input } from "@warren/ui";
 import type { RouteVisit } from "@/lib/route-visits";
 import { centralToday, zone } from "@/lib/scheduling";
 import { planRoute, zoomRouteMap } from "./actions";
 import type { RouteMapData } from "@/lib/google-routing";
 import { fitRoute, shiftViewport, MAP_WIDTH, MAP_HEIGHT, type MapViewport } from "@/lib/route-viewport";
 
-const input = "w-full min-w-0 rounded-md border border-[#2a2119]/25 bg-white px-3 py-2.5";
 const clock = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: zone });
 const time = (value: string) => clock.format(new Date(value));
 
@@ -38,9 +38,8 @@ function GoogleMapsLinks({ data, markers }: { data: RouteMapData; markers: strin
   const links = googleMapsLinks(data);
   // Point 0 is the start (S) and the final point is the finish; everything between is a routed stop.
   const label = (index: number) => index === 0 ? "start" : index === markers.length + 1 ? "finish" : `stop ${markers[index - 1]}`;
-  const button = "inline-flex items-center gap-2 rounded-md border border-[#2a2119]/25 bg-white px-3 py-2 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2";
   return <div className="flex flex-wrap gap-2">
-    {links.map((link, part) => <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer" className={button}>
+    {links.map((link, part) => <a key={link.url} href={link.url} target="_blank" rel="noopener noreferrer" className={buttonStyles({ variant: "secondary", size: "sm" })}>
       <ExternalLink size={16} aria-hidden="true" />
       {links.length === 1 ? "Open in Google Maps" : `Google Maps part ${part + 1}: ${label(link.first)} to ${label(link.last)}`}
       <span className="sr-only">(opens in a new tab)</span>
@@ -64,7 +63,6 @@ function RouteMap({ image, data }: { image: string; data: RouteMapData }) {
   const drag = useRef<{ x: number; y: number; id: number } | null>(null);
   const busy = useRef(false);
   const view = detail?.view ?? initial;
-  const control = "rounded-md border border-[#2a2119]/25 px-3 py-2 font-semibold disabled:opacity-40";
 
   const move = useCallback((target: MapViewport) => {
     if (busy.current) return;
@@ -104,11 +102,11 @@ function RouteMap({ image, data }: { image: string; data: RouteMapData }) {
   }, [zoom]);
 
   return <div>
-    <fieldset disabled={pending} className="flex flex-wrap items-center gap-2 border-b border-[#2a2119]/15 p-3 text-sm">
-      <button type="button" aria-label="Zoom out" className={control} disabled={view.zoom === 0} onClick={() => zoom(-1)}>−</button>
-      <button type="button" aria-label="Zoom in" className={control} disabled={view.zoom === 19} onClick={() => zoom(1)}>+</button>
-      <button type="button" className={control} disabled={!detail} onClick={() => { setDetail(undefined); setError(false); }}>Fit route</button>
-      <span className="text-[#6a5b50]">Scroll to zoom. Drag to pan.</span>
+    <fieldset disabled={pending} className="flex flex-wrap items-center gap-2 border-b border-line/15 p-3 text-sm">
+      <Button variant="secondary" size="sm" aria-label="Zoom out" disabled={view.zoom === 0} onClick={() => zoom(-1)}>−</Button>
+      <Button variant="secondary" size="sm" aria-label="Zoom in" disabled={view.zoom === 19} onClick={() => zoom(1)}>+</Button>
+      <Button variant="secondary" size="sm" disabled={!detail} onClick={() => { setDetail(undefined); setError(false); }}>Fit route</Button>
+      <span className="text-muted">Scroll to zoom. Drag to pan.</span>
     </fieldset>
     <div ref={viewport} role="region" aria-label="Route map. Use the arrow keys to pan." tabIndex={0}
       className="touch-none select-none cursor-grab active:cursor-grabbing"
@@ -190,101 +188,99 @@ export function Planner({ day, lead, visits, configured, depot }: {
         <h3 className="font-semibold">Route setup</h3>
         <fieldset disabled={pending} className="mt-4 grid gap-3">
           {day === centralToday() && <div className="space-y-2">
-            <button type="button" onClick={useLocation} disabled={locating}
-              className="rounded-md border border-[#2a2119]/25 px-3 py-2 text-sm font-semibold">
+            <Button variant="secondary" size="sm" onClick={useLocation} disabled={locating}>
               {locating ? "Finding location…" : gps ? "Refresh my location" : "Use my location"}
-            </button>
+            </Button>
             {gps && <p className="text-sm" role="status">Starting from your location now.{" "}
-              <button type="button" className="underline" onClick={() => { setGps(null); setDirty(true); }}>Use an address</button>
+              <Button variant="link" onClick={() => { setGps(null); setDirty(true); }}>Use an address</Button>
             </p>}
-            {locationError && <p role="alert" className="text-sm text-[#762f19]">{locationError}</p>}
+            {locationError && <p role="alert" className="text-sm text-danger">{locationError}</p>}
           </div>}
-          {!gps && <label className="grid gap-1 text-sm font-medium">Start address
-            <input name="origin" className={input} defaultValue={depot} required maxLength={500} placeholder="Street, city, state ZIP" />
-          </label>}
-          <label className="grid gap-1 text-sm font-medium">End address
-            <input name="destination" className={input} maxLength={500}
+          {!gps && <Field label="Start address">
+            <Input name="origin" defaultValue={depot} required maxLength={500} placeholder="Street, city, state ZIP" />
+          </Field>}
+          <Field label="End address">
+            <Input name="destination" maxLength={500}
               required={Boolean(gps && !depot)} placeholder={gps ? "Returns to the shop if blank" : "Returns to start if blank"} />
-          </label>
+          </Field>
           <div className="grid grid-cols-2 gap-3">
-            {!gps && <label className="grid gap-1 text-sm font-medium">Earliest start
-              <input type="time" name="departure" className={input} required defaultValue="07:00" />
-            </label>}
-            <label className="grid gap-1 text-sm font-medium">Latest finish
-              <input type="time" name="finish" className={input} required defaultValue="18:00" />
-            </label>
+            {!gps && <Field label="Earliest start">
+              <Input type="time" name="departure" required defaultValue="07:00" />
+            </Field>}
+            <Field label="Latest finish">
+              <Input type="time" name="finish" required defaultValue="18:00" />
+            </Field>
           </div>
           {!gps && <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" name="flexible" className="mt-1" />
             <span><span className="font-semibold">Preview flexible visit times</span><br />
-              <span className="text-[#6a5b50]">Find a proposed order within route hours. Confirm any new times with customers before updating bookings.</span>
+              <span className="text-muted">Find a proposed order within route hours. Confirm any new times with customers before updating bookings.</span>
             </span>
           </label>}
-          <details className="rounded-md border border-[#2a2119]/20 p-3">
+          <details className="rounded-md border border-line/20 p-3">
             <summary className="cursor-pointer text-sm font-semibold">Add an urgent call to the preview</summary>
             <div className="mt-3 grid gap-3">
-              <label className="grid gap-1 text-sm font-medium">Urgent call address
-                <input name="urgentAddress" className={input} maxLength={500} />
-              </label>
-              <label className="grid gap-1 text-sm font-medium">Latest arrival (Central Time)
-                <input type="time" name="urgentDeadline" className={input} />
-              </label>
-              <label className="grid gap-1 text-sm font-medium">Minutes on site
-                <input type="number" name="urgentMinutes" className={input} min={5} max={480} defaultValue={30} />
-              </label>
+              <Field label="Urgent call address">
+                <Input name="urgentAddress" maxLength={500} />
+              </Field>
+              <Field label="Latest arrival (Central Time)">
+                <Input type="time" name="urgentDeadline" />
+              </Field>
+              <Field label="Minutes on site">
+                <Input type="number" name="urgentMinutes" min={5} max={480} defaultValue={30} />
+              </Field>
             </div>
           </details>
         </fieldset>
-        <button type="submit" disabled={!configured || pending || locating}
-          className="mt-4 inline-flex items-center gap-2 rounded-md bg-[#17130f] px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">
+        <Button type="submit" className="mt-4" disabled={!configured || pending || locating}>
           <Route size={17} aria-hidden="true" /> {pending ? "Calculating route…" : gps ? "Recalculate remaining stops" : "Calculate route"}
-        </button>
-        {!configured && <p className="mt-3 text-sm text-[#6a5b50]">Route maps need to be connected by your portal administrator.</p>}
-        {!dirty && state.error && <p role="alert" className="mt-3 text-sm text-[#762f19]">{state.error}</p>}
+        </Button>
+        {!configured && <p className="mt-3 text-sm text-muted">Route maps need to be connected by your portal administrator.</p>}
+        {!dirty && state.error && <Alert tone="error" className="mt-3">{state.error}</Alert>}
       </form>
       <section className="portal-panel p-5">
         <h3 className="font-semibold">Scheduled visits</h3>
-        {!visits.length && <p className="mt-2 text-sm text-[#6a5b50]">No scheduled field visits for this crew and day.</p>}
-        <ul className="mt-2 divide-y divide-[#2a2119]/15 text-sm">
+        {!visits.length && <p className="mt-2 text-sm text-muted">No scheduled field visits for this crew and day.</p>}
+        <ul className="mt-2 divide-y divide-line/15 text-sm">
           {visits.map(visit => <li key={visit.id} className="py-3">
             <VisitLink visit={visit} />
-            <p className="mt-1 text-[#6a5b50]">{time(visit.start)} – {time(visit.end)} · {visit.address || "Address needed"}</p>
+            <p className="mt-1 text-muted">{time(visit.start)} – {time(visit.end)} · {visit.address || "Address needed"}</p>
           </li>)}
         </ul>
       </section>
     </div>
     <section className="portal-panel self-start overflow-hidden">
-      <div className="border-b border-[#2a2119]/15 p-5">
+      <div className="border-b border-line/15 p-5">
         <h3 className="flex items-center gap-2 font-semibold"><MapPinned size={19} aria-hidden="true" /> Route map</h3>
-        {plan && <p className="mt-1 text-sm text-[#6a5b50]" role="status">
+        {plan && <p className="mt-1 text-sm text-muted" role="status">
           {plan.stops.length} routed · {plan.miles.toFixed(1)} mi · {plan.driveMinutes} min estimated driving
         </p>}
       </div>
       {plan ? <>
         {plan.map
           ? <RouteMap key={plan.map} image={plan.map} data={plan.mapData} />
-          : <p className="p-5 text-sm text-[#762f19]">The map image was unavailable. Review the route details below.</p>}
+          : <p className="p-5 text-sm text-danger">The map image was unavailable. Review the route details below.</p>}
         <div className="space-y-4 p-5 text-sm">
           {plan.stops.length > 0 && <GoogleMapsLinks data={plan.mapData} markers={plan.stops.map(stop => stop.marker)} />}
-          {plan.map && <p className="text-[#6a5b50]">S is the start. Z marks a separate finish. Gray pins are visits that need attention.</p>}
-          {plan.flexible && <p className="rounded-md bg-[#8f3f21]/10 p-3">Proposed visit times. The schedule still shows the original appointments.</p>}
-          {plan.trafficWarning && <p className="rounded-md bg-[#8f3f21]/10 p-3">Traffic estimates are incomplete or may cause delays. Check the time between stops before dispatch.</p>}
+          {plan.map && <p className="text-muted">S is the start. Z marks a separate finish. Gray pins are visits that need attention.</p>}
+          {plan.flexible && <Alert tone="notice">Proposed visit times. The schedule still shows the original appointments.</Alert>}
+          {plan.trafficWarning && <Alert tone="notice">Traffic estimates are incomplete or may cause delays. Check the time between stops before dispatch.</Alert>}
           {plan.departure && plan.stops.length > 0 && <p><strong>Depart</strong> {time(plan.departure)}</p>}
           <ol className="space-y-3">
             {plan.stops.map(stop => <li key={stop.id} className="flex items-start gap-3">
-              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[#963c21] font-semibold text-white">{stop.marker}</span>
-              <div><VisitLink visit={stop} /><p className="text-[#6a5b50]">{time(stop.visitStart)} · {stop.address}</p></div>
+              <span className="grid size-7 shrink-0 place-items-center rounded-full bg-route font-semibold text-white">{stop.marker}</span>
+              <div><VisitLink visit={stop} /><p className="text-muted">{time(stop.visitStart)} · {stop.address}</p></div>
             </li>)}
           </ol>
           {plan.finish && plan.stops.length > 0 && <p><strong>Finish</strong> {time(plan.finish)}</p>}
-          {plan.omitted.length > 0 && <section className="rounded-md border border-[#8f3f21]/30 p-4">
+          {plan.omitted.length > 0 && <section className="rounded-md border border-accent/30 p-4">
             <h4 className="font-semibold">{plan.omitted.length} {plan.omitted.length === 1 ? "visit needs" : "visits need"} attention</h4>
             <ul className="mt-2 space-y-2">{plan.omitted.map(({ visit, reason }) => <li key={visit.id}>
-              <VisitLink visit={visit} /><p className="text-[#6a5b50]">{reason}</p>
+              <VisitLink visit={visit} /><p className="text-muted">{reason}</p>
             </li>)}</ul>
           </section>}
         </div>
-      </> : <div className="grid min-h-64 place-items-center bg-[#f4efe5] p-8 text-center text-sm text-[#6a5b50]" role="status">
+      </> : <div className="grid min-h-64 place-items-center bg-sand p-8 text-center text-sm text-muted" role="status">
         {pending ? "Finding the route and checking visit times…" : "Calculate the route to see the stops, drive order, and estimated travel time."}
       </div>}
     </section>
