@@ -3,6 +3,7 @@
 import { requireAdmin } from "@/lib/auth";
 import { schedulingCrew } from "@/lib/schedule-data";
 import { parseCentral, statuses, validDay } from "@/lib/scheduling";
+import { normalizePhone } from "@warren/ui";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
@@ -11,30 +12,56 @@ const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim()
 const uuid = (value: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 function refresh(jobId: string) { revalidatePath("/schedule"); revalidatePath(`/schedule/jobs/${jobId}`); }
 
+type Supabase = Awaited<ReturnType<typeof requireAdmin>>["supabase"];
+
+async function openBookings(supabase: Supabase, jobId: string) {
+  const { count, error } = await supabase.from("bookings").select("id",{count:"exact",head:true}).eq("job_id",jobId).eq("status","scheduled");
+  return error ? null : count ?? 0;
+}
+
+// Job status must agree with the calendar: "Scheduled" needs a scheduled shop day or field visit,
+// while "New" and "Completed" can't have any left.
+function statusConflict(status: string, open: number) {
+  if (status === "scheduled" && !open) return "Add a shop day or field visit on the job page to schedule this job. It will then show on the calendar.";
+  if (status === "new" && open) return "This job has scheduled visits. Cancel them on the job page before moving it back to New.";
+  if (status === "completed" && open) return "Complete or cancel this job's remaining scheduled visits before moving it to Completed.";
+  return null;
+}
+
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export async function saveJob(_state: ScheduleState, form: FormData): Promise<ScheduleState> {
   const { supabase } = await requireAdmin();
   const id = text(form, "id");
-  if (id && !uuid(id)) return { error: "Invalid job. Reload and try again." };
+  const values = Object.fromEntries([...form.entries()].filter((entry):entry is [string,string]=>typeof entry[1]==="string"));
+  const fail = (error: string): ScheduleState => ({ error, values });
+  if (id && !uuid(id)) return fail("Invalid job. Reload and try again.");
   const job = {
     title: text(form,"title"), customer_name: text(form,"customer_name"), customer_email: text(form,"customer_email"),
     customer_phone: text(form,"customer_phone"), equipment: text(form,"equipment"), location: text(form,"location"),
-    instructions: text(form,"instructions"), status: text(form,"status"), blocker: text(form,"blocker"),
-    priority: text(form,"priority"), due_date: text(form,"due_date") || null, updated_at: new Date().toISOString(),
+    instructions: text(form,"instructions"), status: id ? text(form,"status") : "new",
+    priority: text(form,"priority"), updated_at: new Date().toISOString(),
   };
-  if (!job.title || !job.customer_name || job.title.length>160 || job.customer_name.length>160) return { error: "Enter a job title and customer name, each 160 characters or fewer." };
-  if (!(job.status in statuses) || !["normal","urgent"].includes(job.priority)) return { error: "Choose a valid status and priority." };
-  if (job.customer_email.length>254 || (job.customer_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(job.customer_email))) return { error: "Enter a valid customer email or leave it blank." };
-  if (job.customer_phone.length>40 || job.equipment.length>500 || job.location.length>500 || job.instructions.length>5000 || job.blocker.length>300) return { error: "One of the job details is too long." };
-  if (job.due_date && !validDay(job.due_date)) return { error: "Enter a valid due date." };
-  if (id && job.status==="completed") {
-    const {count,error}=await supabase.from("bookings").select("id",{count:"exact",head:true}).eq("job_id",id).eq("status","scheduled");
-    if(error) return {error:"Unable to check remaining bookings. Try again."};
-    if(count) return {error:"Complete or cancel the remaining scheduled bookings before completing this job."};
+  const missing = ([["title","job title"],["customer_name","customer name"],["customer_email","customer email"],["customer_phone","customer phone"],["equipment","equipment"],["location","address"],["instructions","job instructions"]] as const)
+    .filter(([key]) => !job[key]).map(([,label]) => label);
+  if (missing.length) return fail(`Enter the ${missing.join(", ")}.`);
+  if (job.title.length>160 || job.customer_name.length>160) return fail("Keep the job title and customer name to 160 characters or fewer.");
+  if (!(job.status in statuses) || !["normal","urgent"].includes(job.priority)) return fail("Choose a valid status and priority.");
+  if (job.customer_email.length>254 || !emailPattern.test(job.customer_email)) return fail("Enter a valid customer email. It's used to confirm the scheduled day.");
+  const phone = normalizePhone(job.customer_phone);
+  if (!phone) return fail("Enter a 10-digit customer phone number, like (870) 423-2037.");
+  job.customer_phone = phone;
+  if (job.equipment.length>500 || job.location.length>500 || job.instructions.length>5000) return fail("One of the job details is too long.");
+  if (id) {
+    const open = await openBookings(supabase, id);
+    if (open === null) return fail("Unable to check this job's visits. Try again.");
+    const conflict = statusConflict(job.status, open);
+    if (conflict) return fail(conflict);
   }
   const result = id ? await supabase.from("jobs").update(job).eq("id",id).select("id").single() : await supabase.from("jobs").insert(job).select("id").single();
-  if (result.error || !result.data) return { error: "The job could not be saved. Reload and try again." };
+  if (result.error || !result.data) return fail("The job could not be saved. Reload and try again.");
   refresh(result.data.id);
-  if (!id) redirect(`/schedule/jobs/${result.data.id}`);
+  if (!id) redirect(`/schedule/jobs/${result.data.id}?created=1`);
   return { message: "Job saved." };
 }
 
@@ -42,11 +69,10 @@ export async function moveJob(id: string, from: string, to: string): Promise<Sch
   const { supabase } = await requireAdmin();
   if (!uuid(id) || !(from in statuses) || !(to in statuses)) return { error: "Invalid move. Reload and try again." };
   if (from === to) return {};
-  if (to === "completed") {
-    const {count,error}=await supabase.from("bookings").select("id",{count:"exact",head:true}).eq("job_id",id).eq("status","scheduled");
-    if(error) return {error:"Unable to check remaining bookings. Try again."};
-    if(count) return {error:"Complete or cancel this job's remaining scheduled bookings before moving it to Completed."};
-  }
+  const open = await openBookings(supabase, id);
+  if (open === null) return { error: "Unable to check this job's visits. Try again." };
+  const conflict = statusConflict(to, open);
+  if (conflict) return { error: conflict };
   // Only move if the job is still where the user saw it, so a stale board can't overwrite someone else's change.
   const result = await supabase.from("jobs").update({ status: to, updated_at: new Date().toISOString() }).eq("id",id).eq("status",from).select("id").maybeSingle();
   if (result.error) return { error: "The job could not be moved. Try again." };
@@ -83,8 +109,10 @@ export async function saveBooking(_state: ScheduleState, form: FormData): Promis
     p_location: location, p_instructions: instructions, p_override: form.get("override")==="on",
   });
   if (error) return fail(error.message.startsWith("Crew overlap:") ? error.message : "The booking could not be saved. It may have changed; reload and try again.");
+  // A New job becomes Scheduled once it has a visit on the calendar.
+  const promoted = job.status === "new" && !(await supabase.from("jobs").update({ status: "scheduled", updated_at: new Date().toISOString() }).eq("id",jobId).eq("status","new")).error;
   refresh(jobId);
-  return { message: id ? "Booking updated." : "Booking added." };
+  return { message: `${id ? "Booking updated." : "Booking added."}${promoted ? " The job is now Scheduled." : ""}` };
 }
 
 export async function finishBooking(_state: ScheduleState, form: FormData): Promise<ScheduleState> {
@@ -94,5 +122,12 @@ export async function finishBooking(_state: ScheduleState, form: FormData): Prom
   if (!uuid(id) || !uuid(job) || !["completed","cancelled"].includes(status)) return { error: "Invalid booking update." };
   const result=await supabase.from("bookings").update({status,updated_at:new Date().toISOString()}).eq("id",id).eq("job_id",job).eq("status","scheduled").select("id").single();
   if(result.error) return {error:"This booking has changed. Reload and try again."};
-  refresh(job); return {message: status==="completed" ? "Visit completed. The overall job status is unchanged." : "Booking cancelled."};
+  // Cancelling the last scheduled visit takes a Scheduled job off the calendar, so it goes back to New.
+  let demoted = false;
+  if (status === "cancelled" && (await openBookings(supabase, job)) === 0) {
+    const update = await supabase.from("jobs").update({ status: "new", updated_at: new Date().toISOString() }).eq("id",job).eq("status","scheduled").select("id").maybeSingle();
+    demoted = Boolean(update.data);
+  }
+  refresh(job);
+  return {message: status==="completed" ? "Visit completed. The overall job status is unchanged." : demoted ? "Visit cancelled. No visits remain, so the job is back to New." : "Visit cancelled."};
 }

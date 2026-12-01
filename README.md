@@ -78,7 +78,11 @@ yet been published to Vercel.
 
 Open **Schedule & jobs** in the admin sidebar or `/schedule`.
 Admins can create/edit customer and equipment jobs, move job progress by
-dragging cards on the shop board (or the job editor), add timed field visits or flexible shop-day
+dragging cards on the shop board (or the job editor). Job progress is New,
+Scheduled, In progress, Ready for pickup, or Completed; a job becomes Scheduled
+when its first shop day/field visit is added and returns to New when its last
+one is cancelled, and jobs with no scheduled visit are listed under "Not on the
+calendar yet". Admins can also add timed field visits or flexible shop-day
 ranges, assign multiple staff and a lead, reschedule, cancel, and complete
 individual bookings. The weekly calendar shows bookings and assigned crew.
 Staff can read only their assigned jobs/bookings; only admins manage scheduling.

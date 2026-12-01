@@ -1,12 +1,17 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Alert, Button, Field, Input, Select, Textarea } from "@warren/ui";
+import { Alert, Button, Field, Input, Select, Textarea, displayPhone, formatPhoneInput } from "@warren/ui";
 import { saveJob, saveBooking, finishBooking, type ScheduleState } from "./actions";
 import { statuses, centralInput, centralToday, type Job, type Booking, type CrewMember } from "@/lib/scheduling";
 
 function Result({state}:{state:ScheduleState}) { return <div aria-live="polite" className="mt-3 grid gap-2">{state.error && <Alert tone="error">{state.error}</Alert>}{state.message && <Alert tone="success">{state.message}</Alert>}</div>; }
 function TextField({label,name,value,required=false,type="text",max=500}:{label:string;name:string;value?:string|null;required?:boolean;type?:string;max?:number}) { return <Field label={label}><Input name={name} type={type} defaultValue={value??""} required={required} maxLength={max}/></Field>; }
+
+function PhoneField({label,name,value}:{label:string;name:string;value?:string|null}) {
+  const [phone,setPhone]=useState(()=>value?displayPhone(value):"");
+  return <Field label={label}><Input name={name} type="tel" inputMode="tel" autoComplete="tel" placeholder="(870) 423-2037" value={phone} onChange={event=>setPhone(formatPhoneInput(event.target.value))} required maxLength={14} pattern="\(\d{3}\) \d{3}-\d{4}" title="10-digit phone number, like (870) 423-2037"/></Field>;
+}
 
 export function CreateJobPanel() {
   const [open,setOpen]=useState(false);
@@ -19,13 +24,13 @@ export function JobForm({job,onCancel}:{job?:Job;onCancel?:()=>void}) {
     <input type="hidden" name="id" value={job?.id??""}/>
     <div className="grid gap-4 sm:grid-cols-2">
       <TextField label="Job title" name="title" value={job?.title} required max={160}/><TextField label="Customer name" name="customer_name" value={job?.customer_name} required max={160}/>
-      <TextField label="Customer email" name="customer_email" type="email" value={job?.customer_email} max={254}/><TextField label="Customer phone" name="customer_phone" type="tel" value={job?.customer_phone} max={40}/>
-      <TextField label="Equipment / model / serial" name="equipment" value={job?.equipment}/><TextField label="Address / shop location" name="location" value={job?.location}/>
-      <Field label="Job progress"><Select name="status" defaultValue={job?.status??"new"}>{Object.entries(statuses).map(([value,label])=><option key={value} value={value}>{label}</option>)}</Select></Field>
+      <TextField label="Customer email" name="customer_email" type="email" value={job?.customer_email} required max={254}/><PhoneField label="Customer phone" name="customer_phone" value={job?.customer_phone}/>
+      <TextField label="Equipment / model / serial" name="equipment" value={job?.equipment} required/><TextField label="Address / shop location" name="location" value={job?.location} required/>
+      {job && <Field label="Job progress"><Select name="status" defaultValue={job.status}>{Object.entries(statuses).map(([value,label])=><option key={value} value={value}>{label}</option>)}</Select></Field>}
       <Field label="Priority"><Select name="priority" defaultValue={job?.priority??"normal"}><option value="normal">Normal</option><option value="urgent">Urgent</option></Select></Field>
-      <TextField label="Requested due date" name="due_date" type="date" value={job?.due_date}/><TextField label="Blocker / waiting on" name="blocker" value={job?.blocker} max={300}/>
     </div>
-    <Field label="Job instructions" className="mt-4"><Textarea name="instructions" defaultValue={job?.instructions??""} maxLength={5000} rows={3} /></Field>
+    <Field label="Job instructions / problem" className="mt-4"><Textarea name="instructions" defaultValue={job?.instructions??""} required maxLength={5000} rows={3} /></Field>
+    {!job && <p className="mt-3 text-sm text-muted">New jobs start as New. After saving, add a shop day or field visit so the job shows on the calendar.</p>}
     <div className="mt-5 flex items-center gap-3"><Button type="submit" disabled={pending}>{pending?"Saving…":job?"Save job":"Create job"}</Button>{onCancel&&<Button variant="secondary" disabled={pending} onClick={onCancel}>Cancel</Button>}</div><Result state={state}/>
   </form>;
 }

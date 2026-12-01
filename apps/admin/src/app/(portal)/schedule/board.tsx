@@ -5,7 +5,7 @@ import { useOptimistic, useState, useTransition } from "react";
 import { moveJob } from "./actions";
 import { statuses } from "@/lib/scheduling";
 
-type BoardJob = { id: string; job_number: number; title: string; customer_name: string; status: string; priority: string; blocker: string; due_date: string | null };
+type BoardJob = { id: string; job_number: number; title: string; customer_name: string; status: string; priority: string };
 type Status = keyof typeof statuses;
 
 export function ShopBoard({ jobs, canEdit }: { jobs: BoardJob[]; canEdit: boolean }) {
@@ -30,8 +30,8 @@ export function ShopBoard({ jobs, canEdit }: { jobs: BoardJob[]; canEdit: boolea
       {result.error && <p role="alert" className="mb-4 rounded-md border border-accent/25 bg-accent/5 p-3 text-danger">{result.error}</p>}
       {result.message && <p className="mb-4 rounded-md bg-green-800/10 p-3">{result.message}</p>}
     </div>
-    {canEdit && <p className="mb-4 text-sm text-muted">Drag a card to another column to change its progress, or use the “Move to” menu on the card.</p>}
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+    {canEdit && <p className="mb-4 text-sm text-muted">Drag a card to another column to change its progress, or use the “Move to” menu on the card. A job becomes Scheduled when a shop day or field visit is added on its job page.</p>}
+    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
       {(Object.entries(statuses) as [Status, string][]).map(([value, label]) => {
         const items = board.filter(job => job.status === value);
         const target = canEdit && dragging !== null && over === value;
@@ -61,8 +61,6 @@ function BoardCard({ job, canEdit, dragging, onDragStart, onDragEnd, onMove }: {
       <span className="text-xs text-muted">#{job.job_number}{job.priority === "urgent" ? " · URGENT" : ""}</span>
       <strong className="mt-2 block">{job.title}</strong>
       <span className="mt-1 block text-sm">{job.customer_name}</span>
-      {job.due_date && <span className="mt-2 block text-xs">Due {job.due_date}</span>}
-      {job.blocker && <span className="mt-2 block rounded bg-waiting/10 p-2 text-xs">Waiting on: {job.blocker}</span>}
     </Link>
     {canEdit && <label className="flex items-center gap-2 border-t border-line/10 px-4 py-2 text-xs text-muted">Move to
       <select value={job.status} onChange={event => onMove(event.target.value)} aria-label={`Move job #${job.job_number} to`}
