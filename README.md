@@ -82,7 +82,14 @@ dragging cards on the shop board (or the job editor). Job progress is New,
 Scheduled, In progress, Ready for pickup, or Completed; a job becomes Scheduled
 when its first shop day/field visit is added and returns to New when its last
 one is cancelled, and jobs with no scheduled visit are listed under "Not on the
-calendar yet". Admins can also add timed field visits or flexible shop-day
+calendar yet". The schedule has Day (one column per employee with their
+job count against the limit), Week and Month views plus an employee filter.
+"Schedule" on a New job (unscheduled list or shop board) books it onto one
+employee's day; a shop-wide daily limit of jobs per employee (default 4,
+editable on the schedule) applies, and when that day is full the admin picks
+which jobs to take off it; those go back to New unless they have other visits
+(`schedule_job` / `staff_day_jobs` in Postgres). The limit is only checked by
+"Schedule", not the job page's full booking form. Admins can also add timed field visits or flexible shop-day
 ranges, assign multiple staff and a lead, reschedule, cancel, and complete
 individual bookings. The weekly calendar shows bookings and assigned crew.
 Staff can read only their assigned jobs/bookings; only admins manage scheduling.

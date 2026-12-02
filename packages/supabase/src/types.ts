@@ -186,6 +186,12 @@ export type Database = {
         }
         Relationships: []
       }
+      scheduling_settings: {
+        Row: { daily_job_limit: number; id: boolean; updated_at: string }
+        Insert: { daily_job_limit?: number; id?: boolean; updated_at?: string }
+        Update: { daily_job_limit?: number; id?: boolean; updated_at?: string }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
@@ -208,6 +214,35 @@ export type Database = {
           p_start: string | null
         }
         Returns: string
+      }
+      schedule_job: {
+        // NULL-able arguments, as with save_booking.
+        Args: {
+          p_day: string | null
+          p_end: string | null
+          p_instructions: string
+          p_job: string
+          p_kind: string
+          p_location: string
+          p_override?: boolean
+          p_replace?: string[]
+          p_staff: string
+          p_start: string | null
+        }
+        Returns: string
+      }
+      staff_day_jobs: {
+        Args: { p_day: string; p_staff: string }
+        Returns: {
+          booking_id: string
+          customer_name: string
+          end_at: string | null
+          job_id: string
+          job_number: number
+          kind: string
+          start_at: string | null
+          title: string
+        }[]
       }
     }
     Enums: {

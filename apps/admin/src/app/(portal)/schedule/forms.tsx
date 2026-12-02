@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { Alert, Button, Field, Input, Select, Textarea, displayPhone, formatPhoneInput } from "@warren/ui";
-import { saveJob, saveBooking, finishBooking, type ScheduleState } from "./actions";
+import { saveJob, saveBooking, finishBooking, saveDailyLimit, type ScheduleState } from "./actions";
 import { statuses, centralInput, centralToday, type Job, type Booking, type CrewMember } from "@/lib/scheduling";
 
 function Result({state}:{state:ScheduleState}) { return <div aria-live="polite" className="mt-3 grid gap-2">{state.error && <Alert tone="error">{state.error}</Alert>}{state.message && <Alert tone="success">{state.message}</Alert>}</div>; }
@@ -11,6 +11,11 @@ function TextField({label,name,value,required=false,type="text",max=500}:{label:
 function PhoneField({label,name,value}:{label:string;name:string;value?:string|null}) {
   const [phone,setPhone]=useState(()=>value?displayPhone(value):"");
   return <Field label={label}><Input name={name} type="tel" inputMode="tel" autoComplete="tel" placeholder="(870) 423-2037" value={phone} onChange={event=>setPhone(formatPhoneInput(event.target.value))} required maxLength={14} pattern="\(\d{3}\) \d{3}-\d{4}" title="10-digit phone number, like (870) 423-2037"/></Field>;
+}
+
+export function DailyLimitForm({limit}:{limit:number}) {
+  const [state,action,pending]=useActionState(saveDailyLimit,{});
+  return <form action={action} className="flex flex-wrap items-end gap-2 text-sm"><Field label="Daily jobs per employee"><span className="w-24"><Input name="daily_job_limit" type="number" min={1} max={50} defaultValue={limit} required className="h-9"/></span></Field><Button type="submit" size="sm" variant="secondary" disabled={pending}>{pending?"Saving…":"Save"}</Button><div aria-live="polite" className="w-full empty:hidden">{state.error&&<Alert tone="error">{state.error}</Alert>}{state.message&&<Alert tone="success">{state.message}</Alert>}</div></form>;
 }
 
 export function CreateJobPanel() {

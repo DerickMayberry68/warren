@@ -81,6 +81,66 @@ export async function moveJob(id: string, from: string, to: string): Promise<Sch
   return { message: `Moved to ${statuses[to as keyof typeof statuses]}.` };
 }
 
+export type DayJob = { jobId: string; number: number; title: string; customer: string; bookingIds: string[]; label: string };
+export type ScheduleJobInput = { jobId: string; staffId: string; day: string; kind: string; start: string; end: string; override: boolean; replace: string[] };
+export type ScheduleJobResult = { error?: string; message?: string; full?: { limit: number; jobs: DayJob[] } };
+
+const clockLabel = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", hour: "numeric", minute: "2-digit" });
+
+// Puts one job on one employee's day. When the day is already at the daily job limit, returns that
+// day's jobs so the user can pick which to send back to New, then calls again with `replace`.
+export async function scheduleJob(input: ScheduleJobInput): Promise<ScheduleJobResult> {
+  const { supabase } = await requireAdmin();
+  const { jobId, staffId, day, kind, start, end, override } = input;
+  const replace = [...new Set(input.replace)];
+  if (!uuid(jobId) || !uuid(staffId) || !validDay(day) || !["field","shop"].includes(kind) || replace.some(id => !uuid(id))) return { error: "Choose a job, employee, day and type." };
+  if (!(await schedulingCrew()).some(person => person.id === staffId)) return { error: "That employee no longer has staff access. Reload the page." };
+  let startAt: string | null = null, endAt: string | null = null;
+  if (kind === "field") {
+    try { startAt = parseCentral(`${day}T${start}`); endAt = parseCentral(`${day}T${end}`); }
+    catch (error) { return { error: error instanceof Error ? error.message : "Enter valid visit times." }; }
+    if (endAt <= startAt) return { error: "The visit must end after it starts." };
+  }
+  const { data: job } = await supabase.from("jobs").select("job_number,title,location").eq("id",jobId).maybeSingle();
+  if (!job) return { error: "This job no longer exists. Reload the page." };
+  const { error } = await supabase.rpc("schedule_job", {
+    p_job: jobId, p_kind: kind, p_start: startAt, p_end: endAt, p_day: kind === "shop" ? day : null, p_staff: staffId,
+    // Several shop jobs on one day is normal, so only timed field visits are checked for overlaps.
+    p_location: job.location, p_instructions: "", p_override: kind === "shop" || override, p_replace: replace,
+  });
+  if (error?.message.startsWith("Day full:")) {
+    const [{ data: rows, error: dayError }, { data: settings }] = await Promise.all([
+      supabase.rpc("staff_day_jobs", { p_staff: staffId, p_day: day }),
+      supabase.from("scheduling_settings").select("daily_job_limit").maybeSingle(),
+    ]);
+    if (dayError || !rows) return { error: "That day is full, but its jobs could not be loaded. Try again." };
+    const jobs = new Map<string, DayJob>();
+    for (const row of rows) {
+      if (row.job_id === jobId) continue;
+      const label = row.kind === "field" && row.start_at ? `Field visit ${clockLabel.format(new Date(row.start_at))}` : "Shop work";
+      const entry = jobs.get(row.job_id);
+      if (entry) { entry.bookingIds.push(row.booking_id); if (!entry.label.includes(label)) entry.label += `, ${label}`; }
+      else jobs.set(row.job_id, { jobId: row.job_id, number: row.job_number, title: row.title, customer: row.customer_name, bookingIds: [row.booking_id], label });
+    }
+    return { full: { limit: settings?.daily_job_limit ?? 4, jobs: [...jobs.values()] } };
+  }
+  if (error?.message.startsWith("Crew overlap:")) return { error: "This employee already has a field visit at that time. Pick another time, or tick “Allow overlapping times”." };
+  if (error) return { error: error.message.startsWith("The day changed") || error.message.startsWith("This job is completed") ? error.message : "The job could not be scheduled. Reload and try again." };
+  revalidatePath("/schedule", "layout");
+  const sentBack = replace.length ? " Replaced jobs with no other visits are back to New." : "";
+  return { message: `Job #${job.job_number} is scheduled.${sentBack}` };
+}
+
+export async function saveDailyLimit(_state: ScheduleState, form: FormData): Promise<ScheduleState> {
+  const { supabase } = await requireAdmin();
+  const limit = Number(text(form, "daily_job_limit"));
+  if (!Number.isInteger(limit) || limit < 1 || limit > 50) return { error: "Enter a whole number from 1 to 50." };
+  const { error } = await supabase.from("scheduling_settings").update({ daily_job_limit: limit, updated_at: new Date().toISOString() }).eq("id", true);
+  if (error) return { error: "The limit could not be saved. Try again." };
+  revalidatePath("/schedule");
+  return { message: `Daily limit is now ${limit} job${limit === 1 ? "" : "s"} per employee.` };
+}
+
 export async function saveBooking(_state: ScheduleState, form: FormData): Promise<ScheduleState> {
   const { supabase } = await requireAdmin();
   const id = text(form,"id"); const jobId = text(form,"job_id"); const kind = text(form,"kind");

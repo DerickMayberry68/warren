@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useOptimistic, useState, useTransition } from "react";
 import { moveJob } from "./actions";
-import { statuses } from "@/lib/scheduling";
+import { statuses, type CrewMember } from "@/lib/scheduling";
+import { ScheduleJobButton } from "./schedule-dialog";
 
 type BoardJob = { id: string; job_number: number; title: string; customer_name: string; status: string; priority: string };
 type Status = keyof typeof statuses;
 
-export function ShopBoard({ jobs, canEdit }: { jobs: BoardJob[]; canEdit: boolean }) {
+export function ShopBoard({ jobs, canEdit, crew, today }: { jobs: BoardJob[]; canEdit: boolean; crew: CrewMember[]; today: string }) {
   const [board, applyMove] = useOptimistic(jobs, (current, move: { id: string; to: string }) => current.map(job => job.id === move.id ? { ...job, status: move.to } : job));
   const [, startTransition] = useTransition();
   const [dragging, setDragging] = useState<string | null>(null);
@@ -30,7 +31,7 @@ export function ShopBoard({ jobs, canEdit }: { jobs: BoardJob[]; canEdit: boolea
       {result.error && <p role="alert" className="mb-4 rounded-md border border-accent/25 bg-accent/5 p-3 text-danger">{result.error}</p>}
       {result.message && <p className="mb-4 rounded-md bg-green-800/10 p-3">{result.message}</p>}
     </div>
-    {canEdit && <p className="mb-4 text-sm text-muted">Drag a card to another column to change its progress, or use the “Move to” menu on the card. A job becomes Scheduled when a shop day or field visit is added on its job page.</p>}
+    {canEdit && <p className="mb-4 text-sm text-muted">Drag a card to another column to change its progress, or use the “Move to” menu on the card. Use “Schedule” on a New job to put it on an employee&apos;s day.</p>}
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
       {(Object.entries(statuses) as [Status, string][]).map(([value, label]) => {
         const items = board.filter(job => job.status === value);
@@ -42,7 +43,7 @@ export function ShopBoard({ jobs, canEdit }: { jobs: BoardJob[]; canEdit: boolea
           className={`min-h-40 rounded-lg border bg-paper p-4 transition-colors ${target ? "border-accent bg-drop-target" : "border-line/15"}`}>
           <h2 className="font-semibold">{label} <span className="text-muted">({items.length})</span></h2>
           <div className="mt-4 grid gap-3">
-            {items.map(job => <BoardCard key={job.id} job={job} canEdit={canEdit} dragging={dragging === job.id}
+            {items.map(job => <BoardCard key={job.id} job={job} canEdit={canEdit} dragging={dragging === job.id} crew={crew} today={today}
               onDragStart={id => setDragging(id)} onDragEnd={() => { setDragging(null); setOver(null); }} onMove={to => move(job.id, to)} />)}
             {!items.length && <p className={`rounded-md border border-dashed p-4 text-center text-sm text-muted ${target ? "border-accent" : "border-line/20"}`}>{canEdit && dragging ? "Drop here" : "No jobs"}</p>}
           </div>
@@ -52,7 +53,7 @@ export function ShopBoard({ jobs, canEdit }: { jobs: BoardJob[]; canEdit: boolea
   </section>;
 }
 
-function BoardCard({ job, canEdit, dragging, onDragStart, onDragEnd, onMove }: { job: BoardJob; canEdit: boolean; dragging: boolean; onDragStart: (id: string) => void; onDragEnd: () => void; onMove: (to: string) => void }) {
+function BoardCard({ job, canEdit, dragging, crew, today, onDragStart, onDragEnd, onMove }: { job: BoardJob; canEdit: boolean; dragging: boolean; crew: CrewMember[]; today: string; onDragStart: (id: string) => void; onDragEnd: () => void; onMove: (to: string) => void }) {
   return <div draggable={canEdit}
     onDragStart={canEdit ? event => { event.dataTransfer.setData("text/plain", job.id); event.dataTransfer.effectAllowed = "move"; onDragStart(job.id); } : undefined}
     onDragEnd={canEdit ? onDragEnd : undefined}
@@ -68,5 +69,6 @@ function BoardCard({ job, canEdit, dragging, onDragStart, onDragEnd, onMove }: {
         {Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select>
     </label>}
+    {canEdit && job.status === "new" && <div className="border-t border-line/10 px-4 py-2"><ScheduleJobButton job={job} crew={crew} defaultDay={today} /></div>}
   </div>;
 }
