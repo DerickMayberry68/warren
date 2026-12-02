@@ -146,6 +146,7 @@ export type Database = {
           job_number: number
           location: string
           priority: string
+          source: string
           status: string
           title: string
           updated_at: string
@@ -163,6 +164,7 @@ export type Database = {
           job_number?: never
           location?: string
           priority?: string
+          source?: string
           status?: string
           title: string
           updated_at?: string
@@ -180,6 +182,7 @@ export type Database = {
           job_number?: never
           location?: string
           priority?: string
+          source?: string
           status?: string
           title?: string
           updated_at?: string
@@ -230,6 +233,19 @@ export type Database = {
           p_start: string | null
         }
         Returns: string
+      }
+      submit_service_request: {
+        Args: {
+          p_address: string
+          p_details: string
+          p_email: string
+          p_equipment: string
+          p_name: string
+          p_phone: string
+          p_service: string
+          p_where: string
+        }
+        Returns: number
       }
       staff_day_jobs: {
         Args: { p_day: string; p_staff: string }

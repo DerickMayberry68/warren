@@ -122,6 +122,19 @@ and resource/bay capacity. Current job list is capped at 200 most recently
 updated jobs; booking views have explicit initial limits. These limits and
 the remaining features should be addressed before a full scheduling release.
 
+### Website service and repair orders
+
+The marketing site's request pop-up has two tabs. **Service or repair order**
+asks for name, email, phone, service, equipment, address, shop drop-off vs.
+on-site, and what needs doing, and creates a **New** job (marked "Website"
+in the admin portal) that appears live on the shop board and the "Not on the
+calendar yet" list. **Question or quote** still saves to inquiries
+(`public.contacts`). Visitors have no table access; the site calls
+`submit_service_request` (security definer), which validates every field and
+limits requests to 3 per email and 30 overall per hour. The Supabase advisor
+flags that function as callable without sign-in; that is intentional.
+No confirmation email is sent yet (phase 4).
+
 ### To review with Jemos Warren
 
 - **Visit outcome choices.** A field visit's "Visit outcome" menu on the job page

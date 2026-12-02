@@ -6,7 +6,7 @@ import { moveJob } from "./actions";
 import { statuses, type CrewMember } from "@/lib/scheduling";
 import { ScheduleJobButton } from "./schedule-dialog";
 
-type BoardJob = { id: string; job_number: number; title: string; customer_name: string; status: string; priority: string };
+type BoardJob = { id: string; job_number: number; title: string; customer_name: string; status: string; priority: string; source?: string };
 type Status = keyof typeof statuses;
 
 export function ShopBoard({ jobs, canEdit, crew, today }: { jobs: BoardJob[]; canEdit: boolean; crew: CrewMember[]; today: string }) {
@@ -59,7 +59,7 @@ function BoardCard({ job, canEdit, dragging, crew, today, onDragStart, onDragEnd
     onDragEnd={canEdit ? onDragEnd : undefined}
     className={`rounded-md border bg-paper shadow-sm ${job.priority === "urgent" ? "border-l-4 border-urgent" : "border-line/15"} ${canEdit ? "cursor-grab active:cursor-grabbing" : ""} ${dragging ? "opacity-40" : ""}`}>
     <Link href={`/schedule/jobs/${job.id}`} draggable={false} className="block p-4 focus-visible:outline-2 focus-visible:outline-offset-2">
-      <span className="text-xs text-muted">#{job.job_number}{job.priority === "urgent" ? " · URGENT" : ""}</span>
+      <span className="text-xs text-muted">#{job.job_number}{job.priority === "urgent" ? " · URGENT" : ""}{job.source === "website" ? " · Website" : ""}</span>
       <strong className="mt-2 block">{job.title}</strong>
       <span className="mt-1 block text-sm">{job.customer_name}</span>
     </Link>

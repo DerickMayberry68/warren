@@ -91,6 +91,6 @@ export default async function SchedulePage({searchParams}:{searchParams:Promise<
   </section>;
 }
 
-function JobCard({job,bare=false}:{job:{id:string;job_number:number;title:string;customer_name:string;status:string;priority:string};bare?:boolean}) {
-  return <Link href={`/schedule/jobs/${job.id}`} className={`block p-4 focus-visible:outline-2 focus-visible:outline-offset-2 ${bare?"":"rounded-md border border-line/15 bg-paper"}`}><span className="text-xs text-muted">#{job.job_number} · {statuses[job.status as keyof typeof statuses]}{job.priority==="urgent"?" · URGENT":""}</span><strong className="mt-2 block">{job.title}</strong><span className="mt-1 block text-sm">{job.customer_name}</span></Link>;
+function JobCard({job,bare=false}:{job:{id:string;job_number:number;title:string;customer_name:string;status:string;priority:string;source?:string};bare?:boolean}) {
+  return <Link href={`/schedule/jobs/${job.id}`} className={`block p-4 focus-visible:outline-2 focus-visible:outline-offset-2 ${bare?"":"rounded-md border border-line/15 bg-paper"}`}><span className="text-xs text-muted">#{job.job_number} · {statuses[job.status as keyof typeof statuses]}{job.priority==="urgent"?" · URGENT":""}{job.source==="website"?" · Website":""}</span><strong className="mt-2 block">{job.title}</strong><span className="mt-1 block text-sm">{job.customer_name}</span></Link>;
 }

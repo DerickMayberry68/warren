@@ -22,7 +22,7 @@ export default async function JobPage({params,searchParams}:{params:Promise<{id:
   const onCalendar=bookingResult.data.some(booking=>booking.status==="scheduled");
   return <section className="min-w-0"><div className="mx-auto max-w-5xl">
     <Link href="/schedule" className="text-sm underline underline-offset-4">Back to schedule</Link>
-    <p className="mt-8 font-mono text-xs uppercase tracking-[0.2em] text-accent">Job #{job.job_number} · Job progress: {statuses[job.status as keyof typeof statuses]}{job.priority==="urgent"?" · Urgent":""}</p><h1 className="mt-3 text-3xl font-semibold">{job.title}</h1>
+    <p className="mt-8 font-mono text-xs uppercase tracking-[0.2em] text-accent">Job #{job.job_number} · Job progress: {statuses[job.status as keyof typeof statuses]}{job.priority==="urgent"?" · Urgent":""}{job.source==="website"?" · Website request":""}</p><h1 className="mt-3 text-3xl font-semibold">{job.title}</h1>
     <section className="mt-6 grid gap-4 rounded-lg border border-line/15 bg-paper p-5 sm:grid-cols-2" aria-label="Job details">
       <div><h2 className="font-semibold">{job.customer_name}</h2>{job.customer_phone&&<p className="mt-2 text-sm">Phone: <a href={`tel:${job.customer_phone.replace(/[^\d+]/g,"")}`} className="underline underline-offset-4">{displayPhone(job.customer_phone)}</a></p>}{job.customer_email&&<p className="mt-2 break-all text-sm">{job.customer_email}</p>}{job.location&&<p className="mt-2 text-sm">{job.location}</p>}</div>
       <div>{job.equipment&&<p className="text-sm">Equipment: {job.equipment}</p>}</div>
