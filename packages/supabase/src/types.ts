@@ -141,6 +141,9 @@ export type Database = {
           customer_phone: string
           due_date: string | null
           equipment: string
+          geo_lat: number | null
+          geo_lng: number | null
+          geo_location: string | null
           id: string
           instructions: string
           job_number: number
@@ -150,6 +153,7 @@ export type Database = {
           status: string
           title: string
           updated_at: string
+          work_site: string
         }
         Insert: {
           blocker?: string
@@ -159,6 +163,9 @@ export type Database = {
           customer_phone?: string
           due_date?: string | null
           equipment?: string
+          geo_lat?: number | null
+          geo_lng?: number | null
+          geo_location?: string | null
           id?: string
           instructions?: string
           job_number?: never
@@ -168,6 +175,7 @@ export type Database = {
           status?: string
           title: string
           updated_at?: string
+          work_site?: string
         }
         Update: {
           blocker?: string
@@ -177,6 +185,9 @@ export type Database = {
           customer_phone?: string
           due_date?: string | null
           equipment?: string
+          geo_lat?: number | null
+          geo_lng?: number | null
+          geo_location?: string | null
           id?: string
           instructions?: string
           job_number?: never
@@ -186,6 +197,7 @@ export type Database = {
           status?: string
           title?: string
           updated_at?: string
+          work_site?: string
         }
         Relationships: []
       }

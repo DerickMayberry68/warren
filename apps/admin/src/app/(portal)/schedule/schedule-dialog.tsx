@@ -7,14 +7,14 @@ import { Alert, Button, Field, Input, Select } from "@warren/ui";
 import { scheduleJob, type ScheduleJobResult } from "./actions";
 import type { CrewMember } from "@/lib/scheduling";
 
-type DialogJob = { id: string; job_number: number; title: string };
+type DialogJob = { id: string; job_number: number; title: string; work_site?: string };
 const dayFormat = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric", timeZone: "UTC" });
 const dayLabel = (day: string) => dayFormat.format(new Date(`${day}T12:00:00Z`));
 
 /** "Schedule" button that puts a job on an employee's day, with a swap step when that day is full. */
 export function ScheduleJobButton({ job, crew, defaultDay, defaultStaff, size = "sm" }: { job: DialogJob; crew: CrewMember[]; defaultDay: string; defaultStaff?: string; size?: "sm" | "md" }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [form, setForm] = useState({ staffId: defaultStaff ?? crew[0]?.id ?? "", day: defaultDay, kind: "field", start: "09:00", end: "10:00", override: false });
+  const [form, setForm] = useState({ staffId: defaultStaff ?? crew[0]?.id ?? "", day: defaultDay, kind: job.work_site === "shop" ? "shop" : "field", start: "09:00", end: "10:00", override: false });
   const [full, setFull] = useState<NonNullable<ScheduleJobResult["full"]> | null>(null);
   const [chosen, setChosen] = useState<string[]>([]);
   const [result, setResult] = useState<ScheduleJobResult>({});

@@ -122,6 +122,32 @@ and resource/bay capacity. Current job list is capped at 200 most recently
 updated jobs; booking views have explicit initial limits. These limits and
 the remaining features should be addressed before a full scheduling release.
 
+### Auto-assign New jobs
+
+**Auto-assign New jobs** (on the schedule's "Not on the calendar yet" list, or
+`/schedule/auto-assign`) proposes a day, employee and time for every New job
+over a chosen look-ahead (weekdays only), optionally for one employee. It is a
+built-in algorithm in `apps/admin/src/lib/auto-assign.ts`, not a language model:
+
+- Urgent jobs first, then oldest. Field jobs within 15 miles of each other form
+  an area group that is kept on one employee's day where possible, including
+  next to field work already booked that day.
+- A job waits for a later day only if that saves more than ~12 miles of driving
+  per day of delay. The daily jobs-per-employee limit is respected.
+- Field visits get the first free 2-hour slot from 8:00 AM (back to back, no
+  route order; use the Route planner for that). Jobs set to "In the shop" become
+  all-day shop work.
+- Addresses are geocoded with the route planner's Google key (approximate
+  matches are fine for grouping) and cached on the job (`geo_lat`, `geo_lng`,
+  `geo_location`); an edited address is looked up again.
+
+Nothing is booked until the admin reviews the list, edits any employee, day,
+type or time, unticks jobs to leave them New, and clicks Apply. Applying goes
+through `schedule_job`, so the limit and overlap checks still run. Afterwards
+everything is editable with the Schedule pop-up, the day-full swap, or the job
+page. Jobs now have a **Where's the work?** field (`work_site`: customer
+location or shop); website orders set it from the customer's choice.
+
 ### Website service and repair orders
 
 The marketing site's request pop-up has two tabs. **Service or repair order**

@@ -32,6 +32,7 @@ export function JobForm({job,onCancel}:{job?:Job;onCancel?:()=>void}) {
       <TextField label="Customer email" name="customer_email" type="email" value={job?.customer_email} required max={254}/><PhoneField label="Customer phone" name="customer_phone" value={job?.customer_phone}/>
       <TextField label="Equipment / model / serial" name="equipment" value={job?.equipment} required/><TextField label="Address / shop location" name="location" value={job?.location} required/>
       {job && <Field label="Job progress"><Select name="status" defaultValue={job.status}>{Object.entries(statuses).map(([value,label])=><option key={value} value={value}>{label}</option>)}</Select></Field>}
+      <Field label="Where's the work?"><Select name="work_site" defaultValue={job?.work_site??"field"}><option value="field">At the customer&apos;s location</option><option value="shop">In the shop (customer drops it off)</option></Select></Field>
       <Field label="Priority"><Select name="priority" defaultValue={job?.priority??"normal"}><option value="normal">Normal</option><option value="urgent">Urgent</option></Select></Field>
     </div>
     <Field label="Job instructions / problem" className="mt-4"><Textarea name="instructions" defaultValue={job?.instructions??""} required maxLength={5000} rows={3} /></Field>

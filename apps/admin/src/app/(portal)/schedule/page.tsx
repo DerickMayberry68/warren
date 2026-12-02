@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Sparkles } from "lucide-react";
+import { buttonStyles } from "@warren/ui";
 import { requireStaff } from "@/lib/auth";
 import { centralToday, shiftDay, weekStart, parseCentral, statuses, validDay } from "@/lib/scheduling";
 import { CreateJobPanel, DailyLimitForm } from "./forms";
@@ -63,8 +65,10 @@ export default async function SchedulePage({searchParams}:{searchParams:Promise<
       {isAdmin && <CreateJobPanel key={`${view}:${anchor}`}/>}
 
       {calendar && unscheduled.length>0 && <section className="mt-8 rounded-lg border border-accent/30 bg-paper p-5" aria-labelledby="unscheduled-title">
-        <h2 id="unscheduled-title" className="text-lg font-semibold">Not on the calendar yet <span className="text-muted">({unscheduled.length})</span></h2>
-        <p className="mt-1 text-sm text-muted">{isAdmin?"Use Schedule to put a job on an employee's day.":"These jobs have no scheduled shop day or field visit."}</p>
+        <div className="flex flex-wrap items-start justify-between gap-3"><div>
+          <h2 id="unscheduled-title" className="text-lg font-semibold">Not on the calendar yet <span className="text-muted">({unscheduled.length})</span></h2>
+          <p className="mt-1 text-sm text-muted">{isAdmin?"Use Schedule to put a job on an employee's day, or Auto-assign to propose days for all of them.":"These jobs have no scheduled shop day or field visit."}</p></div>
+          {isAdmin&&unscheduled.some(job=>job.status==="new")&&<Link href="/schedule/auto-assign" className={buttonStyles({size:"sm"})}><Sparkles size={15} aria-hidden="true"/>Auto-assign New jobs</Link>}</div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{unscheduled.map(job=><div key={job.id} className="rounded-md border border-line/15 bg-paper"><JobCard job={job} bare/>{isAdmin&&<div className="border-t border-line/10 px-4 py-2"><ScheduleJobButton job={job} crew={crew} defaultDay={scheduleDay} defaultStaff={staff||undefined}/></div>}</div>)}</div>
       </section>}
 

@@ -27,7 +27,8 @@ export function routingConfigured() {
     process.env.GOOGLE_ROUTING_SERVICE_ACCOUNT_JSON);
 }
 
-export async function geocodeAddress(address: string): Promise<Point | null> {
+/** `approximate` accepts the best match even if imprecise (good enough to group jobs by area, not to drive to). */
+export async function geocodeAddress(address: string, approximate = false): Promise<Point | null> {
   const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
   url.search = new URLSearchParams({ address, key: process.env.GOOGLE_MAPS_SERVER_KEY!, region: "us" }).toString();
   const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(8000) });
@@ -35,6 +36,7 @@ export async function geocodeAddress(address: string): Promise<Point | null> {
   const data: Geocode = await response.json();
   if (data.status === "ZERO_RESULTS") return null;
   if (data.status !== "OK") throw new Error("Geocoding is unavailable");
+  if (approximate) return data.results[0]?.geometry.location ?? null;
   if (data.results.length !== 1) return null;
   const match = data.results[0];
   if (match.partial_match || !["ROOFTOP", "RANGE_INTERPOLATED"].includes(match.geometry.location_type)) return null;

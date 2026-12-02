@@ -6,7 +6,7 @@ import { moveJob } from "./actions";
 import { statuses, type CrewMember } from "@/lib/scheduling";
 import { ScheduleJobButton } from "./schedule-dialog";
 
-type BoardJob = { id: string; job_number: number; title: string; customer_name: string; status: string; priority: string; source?: string };
+type BoardJob = { id: string; job_number: number; title: string; customer_name: string; status: string; priority: string; source?: string; work_site?: string };
 type Status = keyof typeof statuses;
 
 export function ShopBoard({ jobs, canEdit, crew, today }: { jobs: BoardJob[]; canEdit: boolean; crew: CrewMember[]; today: string }) {

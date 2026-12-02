@@ -40,13 +40,13 @@ export async function saveJob(_state: ScheduleState, form: FormData): Promise<Sc
     title: text(form,"title"), customer_name: text(form,"customer_name"), customer_email: text(form,"customer_email"),
     customer_phone: text(form,"customer_phone"), equipment: text(form,"equipment"), location: text(form,"location"),
     instructions: text(form,"instructions"), status: id ? text(form,"status") : "new",
-    priority: text(form,"priority"), updated_at: new Date().toISOString(),
+    priority: text(form,"priority"), work_site: text(form,"work_site"), updated_at: new Date().toISOString(),
   };
   const missing = ([["title","job title"],["customer_name","customer name"],["customer_email","customer email"],["customer_phone","customer phone"],["equipment","equipment"],["location","address"],["instructions","job instructions"]] as const)
     .filter(([key]) => !job[key]).map(([,label]) => label);
   if (missing.length) return fail(`Enter the ${missing.join(", ")}.`);
   if (job.title.length>160 || job.customer_name.length>160) return fail("Keep the job title and customer name to 160 characters or fewer.");
-  if (!(job.status in statuses) || !["normal","urgent"].includes(job.priority)) return fail("Choose a valid status and priority.");
+  if (!(job.status in statuses) || !["normal","urgent"].includes(job.priority) || !["field","shop"].includes(job.work_site)) return fail("Choose a valid status, priority and work location.");
   if (job.customer_email.length>254 || !emailPattern.test(job.customer_email)) return fail("Enter a valid customer email. It's used to confirm the scheduled day.");
   const phone = normalizePhone(job.customer_phone);
   if (!phone) return fail("Enter a 10-digit customer phone number, like (870) 423-2037.");
