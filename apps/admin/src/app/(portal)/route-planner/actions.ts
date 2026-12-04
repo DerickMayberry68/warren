@@ -1,11 +1,11 @@
 "use server";
 
 import { requireStaff } from "@/lib/auth";
-import { geocodeAddress, optimizeTour, routeMap, routingConfigured, type RouteMapData } from "@/lib/google-routing";
+import { APPOINTMENT_SLACK_MINUTES, locateAddress, logRoutingError, optimizeTour, routeMap, routingConfigured, type RouteMapData } from "@/lib/google-routing";
 import { routeVisits, type RouteVisit } from "@/lib/route-visits";
 import { centralToday, parseCentral, validDay } from "@/lib/scheduling";
 
-type PlannedStop = RouteVisit & { visitStart: string; marker: string };
+type PlannedStop = RouteVisit & { visitStart: string; marker: string; approximate: boolean };
 type OmittedStop = { visit: RouteVisit; reason: string };
 export type PlanState = {
   error?: string;
@@ -81,27 +81,33 @@ export async function planRoute(_previous: PlanState, form: FormData): Promise<P
     if (visits.length === 0) return { error: "There are no scheduled field visits for this crew and day." };
     if (visits.length > 20) return { error: "This planner supports up to 20 field visits per crew per day." };
 
-    const geocodes = new Map<string, ReturnType<typeof geocodeAddress>>();
+    const geocodes = new Map<string, ReturnType<typeof locateAddress>>();
     function locate(address: string) {
       const cached = geocodes.get(address);
       if (cached) return cached;
-      const lookup = geocodeAddress(address);
+      const lookup = locateAddress(address);
       geocodes.set(address, lookup);
       return lookup;
     }
+    // Start and finish must be exact: they anchor every leg of the route.
+    const exact = async (address: string) => {
+      const found = await locate(address);
+      return found && !found.approximate ? found.point : null;
+    };
 
-    const [startPoint, endPoint, locations] = await Promise.all([
-      point ?? locate(origin),
-      locate(destination),
+    const [startPoint, endPoint, found] = await Promise.all([
+      point ?? exact(origin),
+      exact(destination),
       Promise.all(visits.map(visit => visit.address ? locate(visit.address) : null)),
     ]);
     if (!startPoint || !endPoint) return { error: "Check the start and end addresses. Include the street number, city, and state or ZIP." };
+    const locations = found.map(result => result?.point ?? null);
 
     const omitted: OmittedStop[] = [];
     const stops = visits.flatMap((visit, index) => {
       const point = locations[index];
       if (!point) {
-        omitted.push({ visit, reason: "Add or correct the street address on the booking." });
+        omitted.push({ visit, reason: "Google couldn't find this address. Add or correct the street address on the booking." });
         return [];
       }
       const latestArrival = visit.id === urgent?.id ? urgent.latestArrival : undefined;
@@ -109,7 +115,7 @@ export async function planRoute(_previous: PlanState, form: FormData): Promise<P
         omitted.push({ visit, reason: "This appointment is outside the route hours." });
         return [];
       }
-      return [{ visit, point, start: visit.start, end: visit.end, index, latestArrival }];
+      return [{ visit, point, start: visit.start, end: visit.end, index, latestArrival, approximate: Boolean(found[index]?.approximate) }];
     });
 
     const tour = stops.length ? await optimizeTour({
@@ -123,7 +129,7 @@ export async function planRoute(_previous: PlanState, form: FormData): Promise<P
     const routed = new Set(ordered.map(stop => stop.index));
     if (routed.size !== ordered.length) throw new Error("Duplicate routing result");
     for (const stop of stops) {
-      if (!routed.has(stop.index)) omitted.push({ visit: stop.visit, reason: "This stop did not fit the route hours, drive time, or appointment times." });
+      if (!routed.has(stop.index)) omitted.push({ visit: stop.visit, reason: flexible ? "This stop did not fit the route hours or drive time." : `This stop couldn't be reached within ${APPOINTMENT_SLACK_MINUTES} minutes of its appointment inside the route hours. Reschedule it or use flexible times.` });
     }
     const transitions = tour?.transitions ?? [];
     const polyline = tour?.routePolyline?.points;
@@ -134,13 +140,14 @@ export async function planRoute(_previous: PlanState, form: FormData): Promise<P
       omitted: locations.flatMap((point, index) => point && !routed.has(index) ? [point] : []),
       polyline,
     };
-    const map = ordered.length && !polyline ? null : await routeMap(mapData).catch(() => null);
+    const map = ordered.length && !polyline ? null : await routeMap(mapData).catch(error => { logRoutingError("routeMap failed", error); return null; });
 
     return { plan: {
       stops: ordered.map((stop, index) => ({
         ...stop.visit,
         visitStart: stop.visitStart,
         marker: (index + 1).toString(36).toUpperCase(),
+        approximate: stop.approximate,
       })),
       omitted,
       map,
@@ -152,7 +159,8 @@ export async function planRoute(_previous: PlanState, form: FormData): Promise<P
       flexible,
       trafficWarning: Boolean(tour?.hasTrafficInfeasibilities || transitions.some(leg => leg.trafficInfoUnavailable)),
     } };
-  } catch {
+  } catch (error) {
+    logRoutingError("planRoute failed", error);
     return { error: "The route could not be calculated. Check the mapping connection and try again." };
   }
 }
@@ -164,5 +172,5 @@ export async function zoomRouteMap(data: RouteMapData, center: RouteMapData["ori
     !Array.isArray(data.ordered) || !Array.isArray(data.omitted) ||
     data.ordered.length + data.omitted.length > 20 || (data.polyline?.length ?? 0) > 250000 ||
     ![data.origin, data.destination, ...data.ordered, ...data.omitted].every(valid)) return null;
-  return routeMap(data, { center, zoom }).catch(() => null);
+  return routeMap(data, { center, zoom }).catch(error => { logRoutingError("zoomRouteMap failed", error); return null; });
 }

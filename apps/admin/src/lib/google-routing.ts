@@ -27,20 +27,65 @@ export function routingConfigured() {
     process.env.GOOGLE_ROUTING_SERVICE_ACCOUNT_JSON);
 }
 
-/** `approximate` accepts the best match even if imprecise (good enough to group jobs by area, not to drive to). */
-export async function geocodeAddress(address: string, approximate = false): Promise<Point | null> {
+export type Located = { point: Point; approximate: boolean };
+
+/**
+ * One geocoding lookup. `approximate` is false only for a single, non-partial street-level match.
+ * Rural addresses often resolve only to a road or town; those come back approximate rather than missing,
+ * so callers can still route them while warning that the pin may be off.
+ */
+export async function locateAddress(address: string): Promise<Located | null> {
   const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
   url.search = new URLSearchParams({ address, key: process.env.GOOGLE_MAPS_SERVER_KEY!, region: "us" }).toString();
   const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(8000) });
-  if (!response.ok) throw new Error("Geocoding request failed");
+  if (!response.ok) throw new Error(`Geocoding request failed (HTTP ${response.status})`);
   const data: Geocode = await response.json();
   if (data.status === "ZERO_RESULTS") return null;
-  if (data.status !== "OK") throw new Error("Geocoding is unavailable");
-  if (approximate) return data.results[0]?.geometry.location ?? null;
-  if (data.results.length !== 1) return null;
+  if (data.status !== "OK") throw new Error(`Geocoding is unavailable (${data.status})`);
   const match = data.results[0];
-  if (match.partial_match || !["ROOFTOP", "RANGE_INTERPOLATED"].includes(match.geometry.location_type)) return null;
-  return match.geometry.location;
+  if (!match) return null;
+  const precise = data.results.length === 1 && !match.partial_match &&
+    ["ROOFTOP", "RANGE_INTERPOLATED"].includes(match.geometry.location_type);
+  return { point: match.geometry.location, approximate: !precise };
+}
+
+/** `approximate` accepts the best match even if imprecise (good enough to group jobs by area, not to drive to). */
+export async function geocodeAddress(address: string, approximate = false): Promise<Point | null> {
+  const found = await locateAddress(address);
+  if (!found || (found.approximate && !approximate)) return null;
+  return found.point;
+}
+
+/** Log a routing failure without request headers, credentials, or customer addresses. */
+export function logRoutingError(context: string, error: unknown) {
+  const detail = error as { message?: unknown; response?: { status?: unknown; data?: { error?: { message?: unknown; status?: unknown } } } };
+  console.error(`[route-planner] ${context}`, {
+    message: typeof detail?.message === "string" ? detail.message.slice(0, 500) : String(error).slice(0, 500),
+    httpStatus: detail?.response?.status,
+    apiStatus: detail?.response?.data?.error?.status,
+    apiMessage: typeof detail?.response?.data?.error?.message === "string" ? detail.response.data.error.message.slice(0, 500) : undefined,
+  });
+}
+
+/** How far a booked appointment may move so drive-time estimates don't drop it from the route. */
+export const APPOINTMENT_SLACK_MINUTES = 30;
+
+/**
+ * Hard window: booked start ± slack (kept inside route hours). Soft window: the booked start itself,
+ * so the solver still aims for the appointment and pays per hour of drift.
+ */
+function appointmentWindow(start: string, departure: string, finish: string) {
+  const booked = Date.parse(start);
+  const slack = APPOINTMENT_SLACK_MINUTES * 60000;
+  const iso = (ms: number) => new Date(ms).toISOString();
+  return {
+    startTime: iso(Math.max(booked - slack, Date.parse(departure))),
+    softStartTime: start,
+    softEndTime: start,
+    endTime: iso(Math.min(booked + slack, Date.parse(finish))),
+    costPerHourBeforeSoftStartTime: 120,
+    costPerHourAfterSoftEndTime: 120,
+  };
 }
 
 export async function optimizeTour(options: {
@@ -71,7 +116,7 @@ export async function optimizeTour(options: {
             duration: `${Math.ceil((Date.parse(stop.end) - Date.parse(stop.start)) / 1000)}s`,
             ...(stop.latestArrival
               ? { timeWindows: [{ startTime: departure, endTime: stop.latestArrival }] }
-              : flexible ? {} : { timeWindows: [{ startTime: stop.start, endTime: stop.start }] }),
+              : flexible ? {} : { timeWindows: [appointmentWindow(stop.start, departure, finish)] }),
           }],
         })),
         vehicles: [{

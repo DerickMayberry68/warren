@@ -16,26 +16,34 @@ const time = (value: string) => clock.format(new Date(value));
 // Google Maps directions links accept at most 9 stops between start and finish,
 // so longer routes are split into consecutive parts that share their end points.
 const MAX_WAYPOINTS = 9;
-function googleMapsLinks(data: RouteMapData) {
+type LinkStop = { marker: string; address: string; approximate: boolean };
+
+function googleMapsLinks(data: RouteMapData, stops: LinkStop[]) {
   const coordinate = ({ lat, lng }: RouteMapData["origin"]) => `${lat.toFixed(6)},${lng.toFixed(6)}`;
-  const points = [data.origin, ...data.ordered, data.destination];
+  // An approximate pin may sit on the wrong road, so navigate approximate stops by their written address.
+  const points = [
+    coordinate(data.origin),
+    ...data.ordered.map((point, index) => stops[index]?.approximate && stops[index].address ? stops[index].address : coordinate(point)),
+    coordinate(data.destination),
+  ];
   const links: { url: string; first: number; last: number }[] = [];
   for (let start = 0; start < points.length - 1; start += MAX_WAYPOINTS + 1) {
     const end = Math.min(start + MAX_WAYPOINTS + 1, points.length - 1);
     const url = new URL("https://www.google.com/maps/dir/");
     url.searchParams.set("api", "1");
-    url.searchParams.set("origin", coordinate(points[start]));
-    url.searchParams.set("destination", coordinate(points[end]));
+    url.searchParams.set("origin", points[start]);
+    url.searchParams.set("destination", points[end]);
     const waypoints = points.slice(start + 1, end);
-    if (waypoints.length) url.searchParams.set("waypoints", waypoints.map(coordinate).join("|"));
+    if (waypoints.length) url.searchParams.set("waypoints", waypoints.join("|"));
     url.searchParams.set("travelmode", "driving");
     links.push({ url: url.toString(), first: start, last: end });
   }
   return links;
 }
 
-function GoogleMapsLinks({ data, markers }: { data: RouteMapData; markers: string[] }) {
-  const links = googleMapsLinks(data);
+function GoogleMapsLinks({ data, stops }: { data: RouteMapData; stops: LinkStop[] }) {
+  const links = googleMapsLinks(data, stops);
+  const markers = stops.map(stop => stop.marker);
   // Point 0 is the start (S) and the final point is the finish; everything between is a routed stop.
   const label = (index: number) => index === 0 ? "start" : index === markers.length + 1 ? "finish" : `stop ${markers[index - 1]}`;
   return <div className="flex flex-wrap gap-2">
@@ -261,15 +269,18 @@ export function Planner({ day, lead, visits, configured, depot }: {
           ? <RouteMap key={plan.map} image={plan.map} data={plan.mapData} />
           : <p className="p-5 text-sm text-danger">The map image was unavailable. Review the route details below.</p>}
         <div className="space-y-4 p-5 text-sm">
-          {plan.stops.length > 0 && <GoogleMapsLinks data={plan.mapData} markers={plan.stops.map(stop => stop.marker)} />}
+          {plan.stops.length > 0 && <GoogleMapsLinks data={plan.mapData} stops={plan.stops} />}
           {plan.map && <p className="text-muted">S is the start. Z marks a separate finish. Gray pins are visits that need attention.</p>}
           {plan.flexible && <Alert tone="notice">Proposed visit times. The schedule still shows the original appointments.</Alert>}
+          {!plan.flexible && plan.stops.some(stop => Math.abs(Date.parse(stop.visitStart) - Date.parse(stop.start)) >= 5 * 60000) &&
+            <Alert tone="notice">Some arrivals shift from the booked time (up to 30 minutes) to fit drive times. Let those customers know.</Alert>}
           {plan.trafficWarning && <Alert tone="notice">Traffic estimates are incomplete or may cause delays. Check the time between stops before dispatch.</Alert>}
           {plan.departure && plan.stops.length > 0 && <p><strong>Depart</strong> {time(plan.departure)}</p>}
           <ol className="space-y-3">
             {plan.stops.map(stop => <li key={stop.id} className="flex items-start gap-3">
               <span className="grid size-7 shrink-0 place-items-center rounded-full bg-route font-semibold text-white">{stop.marker}</span>
-              <div><VisitLink visit={stop} /><p className="text-muted">{time(stop.visitStart)} · {stop.address}</p></div>
+              <div><VisitLink visit={stop} /><p className="text-muted">{time(stop.visitStart)} · {stop.address}</p>
+                {stop.approximate && <p className="text-danger">Approximate map location: Google matched only the road or area. Confirm the address before dispatch.</p>}</div>
             </li>)}
           </ol>
           {plan.finish && plan.stops.length > 0 && <p><strong>Finish</strong> {time(plan.finish)}</p>}
