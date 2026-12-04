@@ -26,7 +26,11 @@ export default async function SchedulePage({searchParams}:{searchParams:Promise<
   const [from,to]=view==="day"?[anchor,anchor]:view==="month"?[gridStart,shiftDay(gridStart,weeks*7-1)]:[weekStart(anchor),shiftDay(weekStart(anchor),6)];
 
   const [jobResult,bookingResult,openResult,settingsResult]=await Promise.all([
-    supabase.from("jobs").select("*").order("updated_at",{ascending:false}).limit(200),
+    // Every open job (so a New website request never falls off the board), plus recent completed work.
+    Promise.all([
+      supabase.from("jobs").select("*").neq("status","completed").order("updated_at",{ascending:false}).limit(1000),
+      supabase.from("jobs").select("*").eq("status","completed").order("completed_at",{ascending:false,nullsFirst:false}).limit(50),
+    ]).then(([open,done])=>({error:open.error??done.error,data:[...(open.data??[]),...(done.data??[])]})),
     supabase.from("bookings").select("*, jobs(title,job_number,priority)").neq("status","cancelled")
       .or(`and(kind.eq.field,start_at.lt.${parseCentral(shiftDay(to,1)+"T00:00")},end_at.gt.${parseCentral(from+"T00:00")}),and(kind.eq.shop,start_day.lte.${to},end_day.gte.${from})`)
       .order("created_at").limit(2000),
@@ -90,7 +94,7 @@ export default async function SchedulePage({searchParams}:{searchParams:Promise<
       </section>}
 
       {view==="board" && <ShopBoard jobs={jobs} canEdit={isAdmin} crew={crew} today={today}/>}
-      {view!=="board" && <section className="mt-8" aria-labelledby="jobs-heading"><h2 id="jobs-heading" className="text-xl font-semibold">{isAdmin?"Job list":"Assigned jobs"}</h2><p className="mt-2 text-sm text-muted">Up to 200 most recently updated jobs.</p><div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{jobs.map(job=><JobCard key={job.id} job={job}/>)}</div>{!jobs.length&&<p className="mt-4 rounded-lg border border-dashed border-line/30 p-8 text-muted">{isAdmin?"No jobs yet. Create a job above, then schedule it.":"No jobs are assigned to you yet."}</p>}</section>}
+      {view!=="board" && <section className="mt-8" aria-labelledby="jobs-heading"><h2 id="jobs-heading" className="text-xl font-semibold">{isAdmin?"Job list":"Assigned jobs"}</h2><p className="mt-2 text-sm text-muted">All open jobs and the 50 most recently completed.</p><div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{jobs.map(job=><JobCard key={job.id} job={job}/>)}</div>{!jobs.length&&<p className="mt-4 rounded-lg border border-dashed border-line/30 p-8 text-muted">{isAdmin?"No jobs yet. Create a job above, then schedule it.":"No jobs are assigned to you yet."}</p>}</section>}
     </div>
   </section>;
 }

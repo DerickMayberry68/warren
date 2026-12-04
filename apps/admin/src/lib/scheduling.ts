@@ -3,7 +3,7 @@ import type { Database } from "@warren/supabase/types";
 export type Job = Database["public"]["Tables"]["jobs"]["Row"];
 export type Booking = Database["public"]["Tables"]["bookings"]["Row"];
 export type CrewMember = { id: string; name: string };
-export const statuses = { new: "New", scheduled: "Scheduled", in_progress: "In progress", ready_pickup: "Ready for pickup", completed: "Completed" };
+export const statuses = { new: "New", scheduled: "Scheduled", in_progress: "In progress", completed: "Completed" };
 export const zone = "America/Chicago";
 const wall = new Intl.DateTimeFormat("sv-SE", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 export function centralInput(iso: string) { return wall.format(new Date(iso)).replace(" ", "T"); }

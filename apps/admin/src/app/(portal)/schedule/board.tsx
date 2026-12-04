@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { useOptimistic, useState, useTransition } from "react";
 import { moveJob } from "./actions";
-import { statuses, type CrewMember } from "@/lib/scheduling";
+import { centralInput, statuses, type CrewMember } from "@/lib/scheduling";
 import { ScheduleJobButton } from "./schedule-dialog";
 
-type BoardJob = { id: string; job_number: number; title: string; customer_name: string; status: string; priority: string; source?: string; work_site?: string };
+type BoardJob = { id: string; job_number: number; title: string; customer_name: string; status: string; priority: string; source?: string; work_site?: string; completed_at?: string | null };
 type Status = keyof typeof statuses;
 
 export function ShopBoard({ jobs, canEdit, crew, today }: { jobs: BoardJob[]; canEdit: boolean; crew: CrewMember[]; today: string }) {
-  const [board, applyMove] = useOptimistic(jobs, (current, move: { id: string; to: string }) => current.map(job => job.id === move.id ? { ...job, status: move.to } : job));
+  const [board, applyMove] = useOptimistic(jobs, (current, move: { id: string; to: string }) => current.map(job => job.id === move.id
+    ? { ...job, status: move.to, completed_at: move.to === "completed" ? new Date().toISOString() : null } : job));
   const [, startTransition] = useTransition();
   const [dragging, setDragging] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
@@ -32,9 +33,12 @@ export function ShopBoard({ jobs, canEdit, crew, today }: { jobs: BoardJob[]; ca
       {result.message && <p className="mb-4 rounded-md bg-green-800/10 p-3">{result.message}</p>}
     </div>
     {canEdit && <p className="mb-4 text-sm text-muted">Drag a card to another column to change its progress, or use the “Move to” menu on the card. Use “Schedule” on a New job to put it on an employee&apos;s day.</p>}
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-      {(Object.entries(statuses) as [Status, string][]).map(([value, label]) => {
-        const items = board.filter(job => job.status === value);
+    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      {(Object.entries(statuses) as [Status, string][]).map(([value, status]) => {
+        // The Completed lane shows only today's finished work, so the office can follow the crew's day.
+        const label = value === "completed" ? "Completed today" : status;
+        const items = board.filter(job => job.status === value &&
+          (value !== "completed" || (job.completed_at != null && centralInput(job.completed_at).startsWith(today))));
         const target = canEdit && dragging !== null && over === value;
         return <section key={value} aria-label={label}
           onDragOver={canEdit ? event => { if (!dragging) return; event.preventDefault(); event.dataTransfer.dropEffect = "move"; setOver(value); } : undefined}

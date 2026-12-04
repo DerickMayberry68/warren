@@ -79,7 +79,8 @@ yet been published to Vercel.
 Open **Schedule & jobs** in the admin sidebar or `/schedule`.
 Admins can create/edit customer and equipment jobs, move job progress by
 dragging cards on the shop board (or the job editor). Job progress is New,
-Scheduled, In progress, Ready for pickup, or Completed; a job becomes Scheduled
+Scheduled, In progress, or Completed (the board's Completed lane shows only
+jobs finished today, by `jobs.completed_at`); a job becomes Scheduled
 when its first shop day/field visit is added and returns to New when its last
 one is cancelled, and jobs with no scheduled visit are listed under "Not on the
 calendar yet". The schedule has Day (one column per employee with their
@@ -168,7 +169,7 @@ No confirmation email is sent yet (phase 4).
   "-- Select outcome --"). Confirm with Jemos whether the crew needs more
   outcomes, e.g. *Needs return trip*, *Customer not home*, *Waiting on parts*,
   or *Rescheduled*, and whether finishing the last visit should move the job
-  to *Ready for pickup* or *Completed*. Code: `BookingStatusForm` in
+  to *Completed* automatically. Code: `BookingStatusForm` in
   `apps/admin/src/app/(portal)/schedule/forms.tsx` and `finishBooking` in
   `schedule/actions.ts`.
 

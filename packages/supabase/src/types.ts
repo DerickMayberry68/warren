@@ -135,6 +135,7 @@ export type Database = {
       jobs: {
         Row: {
           blocker: string
+          completed_at: string | null
           created_at: string
           customer_email: string
           customer_name: string
@@ -157,6 +158,7 @@ export type Database = {
         }
         Insert: {
           blocker?: string
+          completed_at?: string | null
           created_at?: string
           customer_email?: string
           customer_name: string
@@ -179,6 +181,7 @@ export type Database = {
         }
         Update: {
           blocker?: string
+          completed_at?: string | null
           created_at?: string
           customer_email?: string
           customer_name?: string
