@@ -31,7 +31,7 @@ export default async function SchedulePage({searchParams}:{searchParams:Promise<
       supabase.from("jobs").select("*").neq("status","completed").order("updated_at",{ascending:false}).limit(1000),
       supabase.from("jobs").select("*").eq("status","completed").order("completed_at",{ascending:false,nullsFirst:false}).limit(50),
     ]).then(([open,done])=>({error:open.error??done.error,data:[...(open.data??[]),...(done.data??[])]})),
-    supabase.from("bookings").select("*, jobs(title,job_number,priority)").neq("status","cancelled")
+    supabase.from("bookings").select("*, jobs(title,job_number,priority,customer_name)").neq("status","cancelled")
       .or(`and(kind.eq.field,start_at.lt.${parseCentral(shiftDay(to,1)+"T00:00")},end_at.gt.${parseCentral(from+"T00:00")}),and(kind.eq.shop,start_day.lte.${to},end_day.gte.${from})`)
       .order("created_at").limit(2000),
     supabase.from("bookings").select("job_id").eq("status","scheduled").limit(5000),

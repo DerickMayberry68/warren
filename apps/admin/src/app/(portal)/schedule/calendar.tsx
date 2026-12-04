@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { bookingDays, bookingLabel, centralToday, shiftDay, type Booking, type CrewMember } from "@/lib/scheduling";
 
-export type CalendarBooking = Booking & { jobs: { title: string; job_number: number; priority: string } | null };
+export type CalendarBooking = Booking & { jobs: { title: string; job_number: number; priority: string; customer_name: string } | null };
 export type CalendarProps = { bookings: CalendarBooking[]; crewFor: (bookingId: string) => CrewMember[]; isAdmin: boolean; href: (view: string, day: string) => string };
 
 const fmt = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" });
@@ -20,7 +20,7 @@ export function onDay(bookings: CalendarBooking[], day: string) {
 function BookingCard({ booking, crew, isAdmin, compact = false }: { booking: CalendarBooking; crew: CrewMember[]; isAdmin: boolean; compact?: boolean }) {
   return <Link href={`/schedule/jobs/${booking.job_id}`} className={`block rounded-md border-l-4 bg-sand p-3 text-sm focus-visible:outline-2 ${booking.jobs?.priority === "urgent" ? "border-urgent" : "border-booking"}`}>
     <span className="text-xs text-muted">#{booking.jobs?.job_number} · {booking.status === "completed" ? "Visit done" : booking.kind === "shop" ? "Shop" : "Field"}</span>
-    <strong className="mt-1 block break-words">{booking.jobs?.title ?? "Job"}</strong>
+    <strong className="mt-1 block break-words">{booking.jobs?.title ?? "Job"}{booking.jobs?.customer_name && <span className="font-normal"> · {booking.jobs.customer_name}</span>}</strong>
     <span className="mt-2 block text-xs leading-5">{bookingLabel(booking)}</span>
     {isAdmin && !compact && <span className="mt-2 block text-xs font-medium">{crew.map(person => person.name).join(", ") || "Assigned crew"}</span>}
     {booking.location && <span className="mt-2 block break-words text-xs">{booking.location}</span>}
@@ -66,7 +66,7 @@ export function MonthView({ month, gridStart, weeks, ...props }: CalendarProps &
       return <Link key={day} href={props.href("day", day)} aria-label={`${longDay(day)}: ${items.length} booking${items.length === 1 ? "" : "s"}`}
         className={`block min-h-28 rounded-md border p-2 text-xs focus-visible:outline-2 ${day === today ? "border-accent" : "border-line/15"} ${inMonth ? "bg-paper" : "bg-line/5 text-muted"}`}>
         <span className="font-semibold">{Number(day.slice(8))}</span>
-        <span className="mt-1 grid gap-1">{items.slice(0, 3).map(b => <span key={b.id} className={`truncate rounded border-l-2 bg-sand px-1.5 py-0.5 ${b.jobs?.priority === "urgent" ? "border-urgent" : "border-booking"}`}>#{b.jobs?.job_number} {b.jobs?.title}</span>)}
+        <span className="mt-1 grid gap-1">{items.slice(0, 3).map(b => <span key={b.id} className={`truncate rounded border-l-2 bg-sand px-1.5 py-0.5 ${b.jobs?.priority === "urgent" ? "border-urgent" : "border-booking"}`}>#{b.jobs?.job_number} {b.jobs?.title}{b.jobs?.customer_name ? ` · ${b.jobs.customer_name}` : ""}</span>)}
           {items.length > 3 && <span className="text-muted">+{items.length - 3} more</span>}</span>
       </Link>;
     })}
