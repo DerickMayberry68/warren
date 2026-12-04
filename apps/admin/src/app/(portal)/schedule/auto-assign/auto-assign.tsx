@@ -48,7 +48,7 @@ export function AutoAssign({ crew, defaultStart }: { crew: CrewMember[]; default
       <Field label="Look ahead"><Select value={options.days} onChange={e => setOptions({ ...options, days: Number(e.target.value) })} className="h-10">{[7, 14, 21, 30].map(days => <option key={days} value={days}>{days} days</option>)}</Select></Field>
       <Field label="Assign to"><Select value={options.staffId} onChange={e => setOptions({ ...options, staffId: e.target.value })} className="h-10"><option value="">Everyone</option>{crew.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}</Select></Field>
       <Button type="submit" disabled={pending}><Sparkles size={16} aria-hidden="true" />{pending && action === "propose" ? "Working…" : proposal ? "Rebuild proposal" : "Build proposal"}</Button>
-      <p className="w-full text-xs text-muted">Weekdays only. Field visits get 2-hour slots from 8:00 AM; the daily jobs-per-employee limit is respected.</p>
+      <p className="w-full text-xs text-muted">Weekdays only. Field visits are 2 hours, planned by drive time from the shop; the daily jobs-per-employee limit is respected.</p>
     </form>
 
     <div aria-live="polite" className="mt-5 grid gap-2">

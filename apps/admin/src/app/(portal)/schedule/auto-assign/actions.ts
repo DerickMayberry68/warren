@@ -2,10 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
-import { geocodeAddress, routingConfigured } from "@/lib/google-routing";
+import { geocodeAddress, locateAddress, logRoutingError, optimizeTours, routingConfigured } from "@/lib/google-routing";
 import { schedulingCrew } from "@/lib/schedule-data";
 import { centralInput, parseCentral, shiftDay, validDay } from "@/lib/scheduling";
-import { loadKey, planAssignments, workDays, type DayLoad, type PlanJob, type Point, type Proposal, type Unplaced } from "@/lib/auto-assign";
+import { loadKey, planAssignments, SLOT_MINUTES, workDays, type DayLoad, type PlanJob, type Point, type Proposal, type Unplaced } from "@/lib/auto-assign";
+import { buildFleetRequest, readFleetSolution, type FleetJob, type FleetVehicle } from "@/lib/fleet-assign";
 
 const uuid = (value: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 const MAX_GEOCODES = 40;
@@ -39,6 +40,69 @@ async function jobPoints(supabase: Supabase, jobs: GeoJob[], notes: string[]) {
 }
 
 function minutes(iso: string) { const wall = centralInput(iso); return Number(wall.slice(11, 13)) * 60 + Number(wall.slice(14, 16)); }
+const hhmm = (total: number) => `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+
+/** Field crews leave the shop no earlier than this and are back by WORKDAY_END (Central). */
+const WORKDAY_START = "08:00";
+const WORKDAY_END = "18:00";
+type FixedVisits = Map<string, FleetVehicle["fixed"]>;
+
+/**
+ * Places mapped New field jobs with Google Route Optimization using real drive times: every employee's
+ * weekday is a route from and back to the shop, around the visits they already have. Returns null when
+ * the solver can't be used, so the caller falls back to the straight-line planner.
+ */
+async function planWithSolver(options: {
+  jobs: PlanJob[]; staff: string[]; days: string[]; limit: number; loads: Map<string, DayLoad>; fixed: FixedVisits; notes: string[];
+}): Promise<{ proposals: Proposal[]; unplaced: Unplaced[] } | null> {
+  const { jobs, staff, days, limit, loads, fixed, notes } = options;
+  const fallback = "so jobs were placed by straight-line distance instead of drive time.";
+  if (!routingConfigured()) { notes.push(`Drive-time planning isn't connected, ${fallback}`); return null; }
+  const depotAddress = process.env.WARREN_ROUTE_DEPOT_ADDRESS?.trim();
+  if (!depotAddress) { notes.push(`The shop address (WARREN_ROUTE_DEPOT_ADDRESS) isn't set, ${fallback}`); return null; }
+  try {
+    const depot = await locateAddress(depotAddress);
+    if (!depot || depot.approximate) { notes.push(`The shop address couldn't be matched exactly on the map, ${fallback}`); return null; }
+    const vehicles: FleetVehicle[] = days.flatMap((day, dayIndex) => staff.map(staffId => ({
+      staffId, day, dayIndex,
+      start: parseCentral(`${day}T${WORKDAY_START}`), end: parseCentral(`${day}T${WORKDAY_END}`),
+      capacity: limit - (loads.get(loadKey(staffId, day))?.jobs.size ?? 0),
+      fixed: fixed.get(loadKey(staffId, day)) ?? [],
+    })));
+    if (!vehicles.some(vehicle => vehicle.capacity > 0)) return null;
+    const fleetJobs: FleetJob[] = jobs.map(job => ({ id: job.id, point: job.point!, urgent: job.urgent, durationMinutes: SLOT_MINUTES }));
+    const built = buildFleetRequest({ depot: depot.point, vehicles, jobs: fleetJobs, timeoutSeconds: 20 });
+    const solution = readFleetSolution(await optimizeTours(built.body, 40000), built, fleetJobs);
+
+    const byId = new Map(jobs.map(job => [job.id, job]));
+    const routeEnds = new Map<string, number>();
+    const proposals = solution.placements
+      .sort((a, b) => a.start.localeCompare(b.start))
+      .map(placement => {
+        const job = byId.get(placement.jobId)!;
+        // Whole 5-minute arrival times, never earlier than the previous new stop on the same route ends.
+        const key = loadKey(placement.staffId, placement.day);
+        const start = Math.max(Math.floor(minutes(placement.start) / 5) * 5, routeEnds.get(key) ?? 0);
+        routeEnds.set(key, start + SLOT_MINUTES);
+        const reason = placement.fromShop
+          ? `First stop of ${placement.stops} · ${placement.driveMinutes} min from the shop`
+          : `Stop ${placement.stop} of ${placement.stops} · ${placement.driveMinutes} min from the previous stop`;
+        return {
+          jobId: job.id, number: job.number, title: job.title, customer: job.customer, location: job.location, urgent: job.urgent,
+          site: job.site, staffId: placement.staffId, day: placement.day, start: hhmm(start), end: hhmm(Math.min(start + SLOT_MINUTES, 24 * 60 - 1)), reason,
+        } satisfies Proposal;
+      });
+    const unplaced = solution.skipped.map(id => {
+      const job = byId.get(id)!;
+      return { jobId: id, number: job.number, title: job.title, reason: `Didn't fit any employee's day (8:00 AM–6:00 PM, from and back to the shop) in the ${days.length} work days searched.` };
+    });
+    return { proposals, unplaced };
+  } catch (error) {
+    logRoutingError("auto-assign solver failed", error);
+    notes.push(`Drive-time planning is unavailable right now, ${fallback}`);
+    return null;
+  }
+}
 
 export async function proposeAssignments(input: ProposeInput): Promise<ProposeResult> {
   const { supabase } = await requireAdmin();
@@ -73,6 +137,7 @@ export async function proposeAssignments(input: ProposeInput): Promise<ProposeRe
 
   // What each employee already has on each day in range.
   const loads = new Map<string, DayLoad>();
+  const fixed: FixedVisits = new Map();
   for (const booking of booked.data) {
     const [from, to] = booking.kind === "shop" ? [booking.start_day!, booking.end_day!] : [centralInput(booking.start_at!).slice(0, 10), centralInput(new Date(Date.parse(booking.end_at!) - 1).toISOString()).slice(0, 10)];
     for (const { staff_id } of assignments.data.filter(row => row.booking_id === booking.id)) {
@@ -84,6 +149,11 @@ export async function proposeAssignments(input: ProposeInput): Promise<ProposeRe
           load.busy.push([day === from ? minutes(booking.start_at!) : 0, day === to ? minutes(booking.end_at!) || 1440 : 1440]);
           const point = points.get(booking.job_id);
           if (point && booking.jobs) load.stops.push({ number: booking.jobs.job_number, point });
+          (fixed.get(key) ?? fixed.set(key, []).get(key)!).push({
+            start: day === from ? booking.start_at! : parseCentral(`${day}T00:00`),
+            end: day === to ? booking.end_at! : parseCentral(`${shiftDay(day, 1)}T00:00`),
+            point: point ?? null,
+          });
         }
         loads.set(key, load);
       }
@@ -95,8 +165,28 @@ export async function proposeAssignments(input: ProposeInput): Promise<ProposeRe
     urgent: job.priority === "urgent", createdAt: job.created_at, site: job.work_site === "shop" ? "shop" : "field",
     point: job.work_site === "field" ? points.get(job.id) ?? null : null,
   }));
-  const { proposals, unplaced } = planAssignments({ jobs, staff, days, limit: settings.data?.daily_job_limit ?? 4, loads });
-  return { proposals, unplaced, notes };
+  const limit = settings.data?.daily_job_limit ?? 4;
+
+  // Mapped field jobs go to the drive-time solver; shop drop-offs and unmapped addresses (or everything,
+  // if the solver is unavailable) go to the straight-line planner, which also respects the solver's picks.
+  const routed = jobs.filter(job => job.site === "field" && job.point);
+  const solved = routed.length ? await planWithSolver({ jobs: routed, staff, days, limit, loads, fixed, notes }) : null;
+  if (!solved) {
+    const { proposals, unplaced } = planAssignments({ jobs, staff, days, limit, loads });
+    return { proposals, unplaced, notes };
+  }
+  for (const proposal of solved.proposals) {
+    const key = loadKey(proposal.staffId, proposal.day);
+    const load = loads.get(key) ?? { jobs: new Set<string>(), busy: [], stops: [] };
+    const start = Number(proposal.start.slice(0, 2)) * 60 + Number(proposal.start.slice(3, 5));
+    load.jobs.add(proposal.jobId);
+    load.busy.push([start, start + SLOT_MINUTES]);
+    loads.set(key, load);
+  }
+  const rest = planAssignments({ jobs: jobs.filter(job => !routed.includes(job)), staff, days, limit, loads });
+  const proposals = [...solved.proposals, ...rest.proposals]
+    .sort((a, b) => a.day.localeCompare(b.day) || a.staffId.localeCompare(b.staffId) || a.start.localeCompare(b.start));
+  return { proposals, unplaced: [...solved.unplaced, ...rest.unplaced], notes };
 }
 
 export type ApplyRow = { jobId: string; staffId: string; day: string; site: string; start: string; end: string };

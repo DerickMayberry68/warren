@@ -88,46 +88,52 @@ function appointmentWindow(start: string, departure: string, finish: string) {
   };
 }
 
-export async function optimizeTour(options: {
-  stops: Stop[]; origin: Point; destination: Point; departure: string; finish: string; flexible: boolean;
-}) {
-  const { stops, origin, destination, departure, finish, flexible } = options;
+/** POST an OptimizeToursRequest body. `timeoutMs` bounds the HTTP call; the body's own `timeout` bounds the solver. */
+export async function optimizeTours<T>(body: object, timeoutMs: number): Promise<T> {
   const auth = new GoogleAuth({
     credentials: JSON.parse(process.env.GOOGLE_ROUTING_SERVICE_ACCOUNT_JSON!),
     scopes: ["https://www.googleapis.com/auth/cloud-platform"],
   });
-  const location = (point: Point) => ({ latitude: point.lat, longitude: point.lng });
-  const { data } = await auth.request<{ routes?: Tour[] }>({
+  const { data } = await auth.request<T>({
     url: `https://routeoptimization.googleapis.com/v1/projects/${encodeURIComponent(process.env.GOOGLE_ROUTING_PROJECT_ID!)}:optimizeTours`,
     method: "POST",
-    timeout: 15000,
+    timeout: timeoutMs,
     retry: false,
-    data: {
-      timeout: "8s",
-      considerRoadTraffic: true,
-      populatePolylines: true,
-      model: {
-        globalStartTime: departure,
-        globalEndTime: finish,
-        shipments: stops.map(stop => ({
-          penaltyCost: stop.latestArrival ? 100000 : 10000,
-          deliveries: [{
-            arrivalLocation: location(stop.point),
-            duration: `${Math.ceil((Date.parse(stop.end) - Date.parse(stop.start)) / 1000)}s`,
-            ...(stop.latestArrival
-              ? { timeWindows: [{ startTime: departure, endTime: stop.latestArrival }] }
-              : flexible ? {} : { timeWindows: [appointmentWindow(stop.start, departure, finish)] }),
-          }],
-        })),
-        vehicles: [{
-          startLocation: location(origin),
-          endLocation: location(destination),
-          costPerTraveledHour: 60,
-          costPerHour: 1,
-        }],
-      },
-    },
+    data: body,
   });
+  return data;
+}
+
+export async function optimizeTour(options: {
+  stops: Stop[]; origin: Point; destination: Point; departure: string; finish: string; flexible: boolean;
+}) {
+  const { stops, origin, destination, departure, finish, flexible } = options;
+  const location = (point: Point) => ({ latitude: point.lat, longitude: point.lng });
+  const data = await optimizeTours<{ routes?: Tour[] }>({
+    timeout: "8s",
+    considerRoadTraffic: true,
+    populatePolylines: true,
+    model: {
+      globalStartTime: departure,
+      globalEndTime: finish,
+      shipments: stops.map(stop => ({
+        penaltyCost: stop.latestArrival ? 100000 : 10000,
+        deliveries: [{
+          arrivalLocation: location(stop.point),
+          duration: `${Math.ceil((Date.parse(stop.end) - Date.parse(stop.start)) / 1000)}s`,
+          ...(stop.latestArrival
+            ? { timeWindows: [{ startTime: departure, endTime: stop.latestArrival }] }
+            : flexible ? {} : { timeWindows: [appointmentWindow(stop.start, departure, finish)] }),
+        }],
+      })),
+      vehicles: [{
+        startLocation: location(origin),
+        endLocation: location(destination),
+        costPerTraveledHour: 60,
+        costPerHour: 1,
+      }],
+    },
+  }, 15000);
   return data.routes?.[0];
 }
 
