@@ -76,7 +76,7 @@ export function StaffControls({ id, role, email }: { id: string; role: string; e
     </form>
     <form action={setupAction}>
       <input type="hidden" name="id" value={id} />
-      <Button type="submit" variant="link" disabled={setupPending}>{setupPending ? "Generating…" : "New setup link"}</Button>
+      <Button type="submit" variant="secondary" size="sm" disabled={setupPending}>{setupPending ? "Sending…" : "Send setup link"}</Button>
       <Result key={setup.tokenHash ?? setup.error} state={setup} />
     </form>
   </div>;
