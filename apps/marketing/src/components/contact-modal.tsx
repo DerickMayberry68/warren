@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { ArrowRight, CheckCircle2, Loader2, X } from "lucide-react";
 import { formatPhoneInput } from "@warren/ui";
 import {
@@ -95,7 +96,9 @@ export function ContactModal({
         <ArrowRight className="size-4" />
       </button>
 
-      {open ? (
+      {/* Rendered on <body> so a parent with a transform or overflow (like the generator carousel)
+          can't trap or clip the full-screen dialog. */}
+      {open ? createPortal(
         <div
           aria-labelledby={titleId}
           aria-modal="true"
@@ -165,7 +168,8 @@ export function ContactModal({
               <QuestionForm key={`question-${session}`} onDone={close} />
             )}
           </div>
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </>
   );
