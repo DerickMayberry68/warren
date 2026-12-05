@@ -397,7 +397,9 @@ function QuestionForm({ onDone }: { onDone: () => void }) {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className={labelClass}>
-          Phone <span className="font-normal opacity-70">(optional)</span>
+          <span>
+            Phone <span className="font-normal opacity-70">(optional)</span>
+          </span>
           <input
             autoComplete="tel"
             className={inputClass}
