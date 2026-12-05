@@ -3,6 +3,10 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 
+// The whole admin app depends on who is signed in: render every page on request, never at build time.
+// (Build environments such as Vercel previews have no Supabase settings to prerender with.)
+export const dynamic = "force-dynamic";
+
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
