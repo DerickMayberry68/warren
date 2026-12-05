@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Sparkles } from "lucide-react";
-import { buttonStyles } from "@warren/ui";
+import { Button, Field, Select, buttonStyles } from "@warren/ui";
 import { requireStaff } from "@/lib/auth";
 import { centralToday, shiftDay, weekStart, parseCentral, statuses, validDay } from "@/lib/scheduling";
 import { CreateJobPanel, DailyLimitForm } from "./forms";
@@ -84,15 +84,15 @@ export default async function SchedulePage({searchParams}:{searchParams:Promise<
             <nav aria-label="Calendar dates" className="mt-2 flex gap-5 text-sm underline underline-offset-4"><Link href={href(view,prev)}>Previous</Link><Link href={href(view,today)}>Today</Link><Link href={href(view,next)}>Next</Link></nav></div>
           {isAdmin && <div className="flex flex-wrap items-end gap-4">
             <form className="flex items-end gap-2 text-sm" action="/schedule"><input type="hidden" name="view" value={view}/><input type="hidden" name="date" value={anchor}/>
-              <label className="grid gap-2 font-medium">Employee<select name="staff" defaultValue={staff} className="h-9 rounded-md border border-line/25 bg-white px-2"><option value="">Everyone</option>{crew.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-              <button className="h-9 rounded-md border border-line/25 bg-white px-3 font-semibold">Show</button></form>
+              <Field label="Employee"><Select compact name="staff" defaultValue={staff} className="w-48"><option value="">Everyone</option>{crew.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</Select></Field>
+              <Button type="submit" size="sm" variant="secondary">Show</Button></form>
             <DailyLimitForm limit={limit}/>
           </div>}
         </div>
         {view==="day" && <DayView day={anchor} people={staff?crew.filter(p=>p.id===staff):crew} limit={limit} bookings={bookings} crewFor={crewFor} isAdmin={isAdmin} href={href}/>}
         {view==="week" && <WeekView monday={from} bookings={bookings} crewFor={crewFor} isAdmin={isAdmin} href={href}/>}
         {view==="month" && <MonthView month={month} gridStart={gridStart} weeks={weeks} bookings={bookings} crewFor={crewFor} isAdmin={isAdmin} href={href}/>}
-        {bookingResult.data.length===2000&&<p role="alert">Only the first 2,000 bookings are shown.</p>}
+        {bookingResult.data.length===2000&&<p role="alert">Only the first 2,000 visits and shop days are shown.</p>}
       </section>}
 
       {view==="board" && <ShopBoard jobs={jobs} canEdit={isAdmin} crew={crew} today={today}/>}

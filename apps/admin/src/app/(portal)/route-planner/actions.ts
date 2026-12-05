@@ -107,7 +107,7 @@ export async function planRoute(_previous: PlanState, form: FormData): Promise<P
     const stops = visits.flatMap((visit, index) => {
       const point = locations[index];
       if (!point) {
-        omitted.push({ visit, reason: "Google couldn't find this address. Add or correct the street address on the booking." });
+        omitted.push({ visit, reason: "Google couldn't find this address. Add or correct the street address on the visit." });
         return [];
       }
       const latestArrival = visit.id === urgent?.id ? urgent.latestArrival : undefined;

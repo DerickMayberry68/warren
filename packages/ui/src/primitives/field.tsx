@@ -10,12 +10,15 @@ export function Field({ label, className, children }: { label: ReactNode; classN
 }
 
 /** Text-like inputs (text, email, date, time, number…). Use a plain `<input>` for checkboxes and hidden fields. */
-export function Input({ className, readOnly, ...props }: ComponentPropsWithoutRef<"input">) {
-  return <input readOnly={readOnly} className={cn(control, "h-11", readOnly ? "bg-line/5" : "bg-white", className)} {...props} />;
+/** `compact` matches the height of a `size="sm"` Button, for toolbars and inline filters. */
+type ControlSize = { compact?: boolean };
+
+export function Input({ className, readOnly, compact, ...props }: ComponentPropsWithoutRef<"input"> & ControlSize) {
+  return <input readOnly={readOnly} className={cn(control, compact ? "h-9" : "h-11", readOnly ? "bg-line/5" : "bg-white", className)} {...props} />;
 }
 
-export function Select({ className, ...props }: ComponentPropsWithoutRef<"select">) {
-  return <select className={cn(control, "h-11 bg-white", className)} {...props} />;
+export function Select({ className, compact, ...props }: ComponentPropsWithoutRef<"select"> & ControlSize) {
+  return <select className={cn(control, compact ? "h-9" : "h-11", "bg-white", className)} {...props} />;
 }
 
 export function Textarea({ className, ...props }: ComponentPropsWithoutRef<"textarea">) {

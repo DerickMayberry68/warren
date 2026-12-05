@@ -12,7 +12,7 @@ function TextField({label,name,value,required=false,type="text",max=500}:{label:
 
 export function DailyLimitForm({limit}:{limit:number}) {
   const [state,action,pending]=useActionState(saveDailyLimit,{});
-  return <form action={action} className="flex flex-wrap items-end gap-2 text-sm"><Field label="Daily jobs per employee"><span className="w-24"><Input name="daily_job_limit" type="number" min={1} max={50} defaultValue={limit} required className="h-9"/></span></Field><Button type="submit" size="sm" variant="secondary" disabled={pending}>{pending?"Saving…":"Save"}</Button><div aria-live="polite" className="w-full empty:hidden">{state.error&&<Alert tone="error">{state.error}</Alert>}{state.message&&<Alert tone="success">{state.message}</Alert>}</div></form>;
+  return <form action={action} className="flex flex-wrap items-end gap-2 text-sm"><Field label="Daily jobs per employee"><span className="w-24"><Input name="daily_job_limit" type="number" min={1} max={50} defaultValue={limit} required compact/></span></Field><Button type="submit" size="sm" variant="secondary" disabled={pending}>{pending?"Saving…":"Save"}</Button><div aria-live="polite" className="w-full empty:hidden">{state.error&&<Alert tone="error">{state.error}</Alert>}{state.message&&<Alert tone="success">{state.message}</Alert>}</div></form>;
 }
 
 export function CreateJobPanel() {
@@ -44,15 +44,15 @@ export function BookingForm({job,crew,booking,assigned=[]}:{job:Job;crew:CrewMem
   return <form action={action} onReset={event=>event.preventDefault()} className="mt-5">
     <input type="hidden" name="id" value={booking?.id??""}/><input type="hidden" name="job_id" value={job.id}/>
     <div className="grid gap-4 sm:grid-cols-2">
-      <Field label="Booking type"><Select name="kind" value={kind} onChange={e=>setKind(e.target.value)}><option value="field">Field visit · timed</option><option value="shop">Shop work · flexible days</option></Select></Field>
-      <TextField label="Booking location" name="location" value={state.values?.location??booking?.location??job.location}/>
+      <Field label="Type"><Select name="kind" value={kind} onChange={e=>setKind(e.target.value)}><option value="field">Field visit · timed</option><option value="shop">Shop work · flexible days</option></Select></Field>
+      <TextField label="Location" name="location" value={state.values?.location??booking?.location??job.location}/>
       {kind==="field" ? <><TextField label="Start · Central Time" name="start_at" type="datetime-local" value={state.values?.start_at??(booking?.start_at?centralInput(booking.start_at):"")} required/><TextField label="End · Central Time" name="end_at" type="datetime-local" value={state.values?.end_at??(booking?.end_at?centralInput(booking.end_at):"")} required/></> : <><TextField label="First shop day" name="start_day" type="date" value={state.values?.start_day??booking?.start_day??centralToday()} required/><TextField label="Last shop day (inclusive)" name="end_day" type="date" value={state.values?.end_day??booking?.end_day??centralToday()} required/></>}
     </div>
     <fieldset className="mt-5 rounded-md border border-line/20 p-4"><legend className="px-2 text-sm font-semibold">Assigned crew</legend><div className="grid gap-3 sm:grid-cols-2">{crew.map(person=><label key={person.id} className="flex items-center gap-3 text-sm"><input type="checkbox" name="staff" value={person.id} defaultChecked={(state.staff??assigned).includes(person.id)} className="size-4"/>{person.name}</label>)}</div></fieldset>
     <Field label="Lead person" className="mt-4"><Select name="lead" defaultValue={state.values?.lead??booking?.lead_id??""} required><option value="">Choose someone in the assigned crew</option>{crew.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}</Select></Field>
     <Field label="Visit instructions" className="mt-4"><Textarea name="instructions" maxLength={2000} defaultValue={state.values?.instructions??booking?.instructions??""} rows={2}/></Field>
     <label className="mt-4 flex items-start gap-3 text-sm"><input className="mt-1 size-4 shrink-0" name="override" type="checkbox" defaultChecked={state.values?.override==="on"}/>Allow overlapping crew assignments. Flexible shop days reserve the whole day for this warning.</label>
-    <Button type="submit" disabled={pending} className="mt-5">{pending?"Saving…":booking?"Save booking":"Add booking"}</Button><Result state={state}/>
+    <Button type="submit" disabled={pending} className="mt-5">{pending?"Saving…":booking?"Save changes":"Schedule a visit or shop days"}</Button><Result state={state}/>
   </form>;
 }
 

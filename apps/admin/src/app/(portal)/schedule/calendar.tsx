@@ -50,7 +50,7 @@ export function WeekView({ monday, ...props }: CalendarProps & { monday: string 
     const items = onDay(props.bookings, day);
     return <section key={day} className={`min-h-48 rounded-lg border bg-paper p-3 ${day === today ? "border-accent" : "border-line/15"}`} aria-label={day}>
       <h3 className="border-b border-line/15 pb-3 text-sm font-semibold"><Link href={props.href("day", day)} className="hover:underline">{shortDay(day)}{day === today ? " · Today" : ""}</Link></h3>
-      <div className="mt-3 grid gap-3">{items.map(b => <BookingCard key={b.id} booking={b} crew={props.crewFor(b.id)} isAdmin={props.isAdmin} />)}{!items.length && <p className="py-4 text-sm text-muted">No bookings</p>}</div>
+      <div className="mt-3 grid gap-3">{items.map(b => <BookingCard key={b.id} booking={b} crew={props.crewFor(b.id)} isAdmin={props.isAdmin} />)}{!items.length && <p className="py-4 text-sm text-muted">Nothing scheduled</p>}</div>
     </section>;
   })}</div></div>;
 }

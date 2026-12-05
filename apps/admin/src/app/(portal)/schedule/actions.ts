@@ -146,16 +146,16 @@ export async function saveBooking(_state: ScheduleState, form: FormData): Promis
   const id = text(form,"id"); const jobId = text(form,"job_id"); const kind = text(form,"kind");
   const crew = [...new Set(form.getAll("staff").map(String))]; const lead = text(form,"lead");
   const fail = (error:string):ScheduleState => ({error, values:Object.fromEntries([...form.entries()].filter((entry):entry is [string,string]=>typeof entry[1]==="string")), staff:crew});
-  if (!uuid(jobId) || (id && !uuid(id)) || !["shop","field"].includes(kind)) return fail("Choose a valid job and booking type.");
+  if (!uuid(jobId) || (id && !uuid(id)) || !["shop","field"].includes(kind)) return fail("Choose a valid job and type (field visit or shop days).");
   if (!crew.length || !crew.includes(lead)) return fail("Choose at least one assigned person and select a lead from that crew.");
   const eligible = new Set((await schedulingCrew()).map(person=>person.id));
   if (crew.some(person=>!eligible.has(person))) return fail("An assigned person no longer has staff access. Reload the page.");
   const location = text(form,"location"), instructions = text(form,"instructions");
-  if (location.length>500 || instructions.length>2000) return fail("Location or booking instructions are too long.");
+  if (location.length>500 || instructions.length>2000) return fail("Location or instructions are too long.");
   let start: string | null=null, end: string | null=null, day: string | null=null, lastDay: string | null=null;
   if (kind==="field") {
     try { start=parseCentral(text(form,"start_at")); end=parseCentral(text(form,"end_at")); }
-    catch(error) { return fail(error instanceof Error ? error.message : "Enter valid booking times."); }
+    catch(error) { return fail(error instanceof Error ? error.message : "Enter a valid start and end."); }
     if (end<=start) return fail("End time must be after start time.");
   } else {
     day=text(form,"start_day"); lastDay=text(form,"end_day");
@@ -168,20 +168,20 @@ export async function saveBooking(_state: ScheduleState, form: FormData): Promis
     p_day: day, p_last_day: lastDay, p_staff: crew, p_lead: lead,
     p_location: location, p_instructions: instructions, p_override: form.get("override")==="on",
   });
-  if (error) return fail(error.message.startsWith("Crew overlap:") ? error.message : "The booking could not be saved. It may have changed; reload and try again.");
+  if (error) return fail(error.message.startsWith("Crew overlap:") ? error.message : "This couldn't be saved. It may have changed; reload and try again.");
   // A New job becomes Scheduled once it has a visit on the calendar.
   const promoted = job.status === "new" && !(await supabase.from("jobs").update({ status: "scheduled", updated_at: new Date().toISOString() }).eq("id",jobId).eq("status","new")).error;
   refresh(jobId);
-  return { message: `${id ? "Booking updated." : "Booking added."}${promoted ? " The job is now Scheduled." : ""}` };
+  return { message: `${id ? "Schedule updated." : "Added to the schedule."}${promoted ? " The job is now Scheduled." : ""}` };
 }
 
 export async function finishBooking(_state: ScheduleState, form: FormData): Promise<ScheduleState> {
   const { supabase } = await requireAdmin();
   const id=text(form,"id"), job=text(form,"job_id"), status=text(form,"status");
   if (!status) return { error: "Select an outcome first. The visit is still scheduled." };
-  if (!uuid(id) || !uuid(job) || !["completed","cancelled"].includes(status)) return { error: "Invalid booking update." };
+  if (!uuid(id) || !uuid(job) || !["completed","cancelled"].includes(status)) return { error: "Invalid visit update." };
   const result=await supabase.from("bookings").update({status,updated_at:new Date().toISOString()}).eq("id",id).eq("job_id",job).eq("status","scheduled").select("id").single();
-  if(result.error) return {error:"This booking has changed. Reload and try again."};
+  if(result.error) return {error:"This visit has changed. Reload and try again."};
   // Cancelling the last scheduled visit takes a Scheduled job off the calendar, so it goes back to New.
   let demoted = false;
   if (status === "cancelled" && (await openBookings(supabase, job)) === 0) {
