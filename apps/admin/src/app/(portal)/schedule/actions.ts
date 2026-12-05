@@ -2,7 +2,7 @@
 
 import { requireAdmin } from "@/lib/auth";
 import { schedulingCrew } from "@/lib/schedule-data";
-import { parseCentral, statuses, validDay } from "@/lib/scheduling";
+import { centralInput, centralToday, parseCentral, statuses, validDay } from "@/lib/scheduling";
 import { normalizePhone } from "@warren/ui";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -71,14 +71,24 @@ export async function moveJob(id: string, from: string, to: string): Promise<Sch
   if (from === to) return {};
   const open = await openBookings(supabase, id);
   if (open === null) return { error: "Unable to check this job's visits. Try again." };
-  const conflict = statusConflict(to, open);
+  // Completing a job finishes whatever it still has on the calendar (the user confirmed this on the board).
+  const conflict = to === "completed" ? null : statusConflict(to, open);
   if (conflict) return { error: conflict };
   // Only move if the job is still where the user saw it, so a stale board can't overwrite someone else's change.
   const result = await supabase.from("jobs").update({ status: to, updated_at: new Date().toISOString() }).eq("id",id).eq("status",from).select("id").maybeSingle();
   if (result.error) return { error: "The job could not be moved. Try again." };
+  if (!result.data) { refresh(id); return { error: "This job was changed by someone else. The board has been refreshed." }; }
+  if (to === "completed" && open) {
+    const visits = await supabase.from("bookings").update({ status: "completed", updated_at: new Date().toISOString() }).eq("job_id",id).eq("status","scheduled");
+    if (visits.error) {
+      await supabase.from("jobs").update({ status: from, updated_at: new Date().toISOString() }).eq("id",id).eq("status","completed");
+      refresh(id);
+      return { error: "The job's remaining visits couldn't be completed, so the job was left as it was. Try again." };
+    }
+  }
   refresh(id);
-  if (!result.data) return { error: "This job was changed by someone else. The board has been refreshed." };
-  return { message: `Moved to ${statuses[to as keyof typeof statuses]}.` };
+  const finished = to === "completed" && open ? ` ${open} remaining ${open === 1 ? "visit was" : "visits were"} marked completed too.` : "";
+  return { message: `Moved to ${statuses[to as keyof typeof statuses]}.${finished}` };
 }
 
 export type DayJob = { jobId: string; number: number; title: string; customer: string; bookingIds: string[]; label: string };
@@ -89,6 +99,38 @@ const clockLabel = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago
 
 // Puts one job on one employee's day. When the day is already at the daily job limit, returns that
 // day's jobs so the user can pick which to send back to New, then calls again with `replace`.
+// Defaults for suggesting a field visit time. TODO(settings screen): let Warren change these.
+const VISIT_MINUTES = 120;
+const WORKDAY = { start: 8 * 60, end: 18 * 60 };
+const TRAVEL_GAP_MINUTES = 30;
+const hhmm = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+
+export type VisitSuggestion = { start?: string; end?: string; note?: string };
+
+/**
+ * The first open block of VISIT_MINUTES on an employee's day (8:00 AM–6:00 PM Central, on 15-minute
+ * steps), leaving TRAVEL_GAP_MINUTES before and after their other field visits for driving.
+ */
+export async function suggestVisitTime(staffId: string, day: string): Promise<VisitSuggestion> {
+  const { supabase } = await requireAdmin();
+  if (!uuid(staffId) || !validDay(day)) return {};
+  const { data, error } = await supabase.rpc("staff_day_jobs", { p_staff: staffId, p_day: day });
+  if (error || !data) return {};
+  // Minutes after midnight on `day`, clipped to the day for visits that start or end on another day.
+  const at = (iso: string) => { const wall = centralInput(iso); return wall.slice(0, 10) < day ? 0 : wall.slice(0, 10) > day ? 24 * 60 : Number(wall.slice(11, 13)) * 60 + Number(wall.slice(14, 16)); };
+  const busy = data.filter(row => row.kind === "field" && row.start_at && row.end_at).map(row => [at(row.start_at!), at(row.end_at!)] as const);
+  let earliest = WORKDAY.start;
+  if (day === centralToday()) {
+    const now = centralInput(new Date().toISOString());
+    earliest = Math.max(earliest, Math.ceil((Number(now.slice(11, 13)) * 60 + Number(now.slice(14, 16)) + 15) / 15) * 15);
+  }
+  for (let start = earliest; start + VISIT_MINUTES <= WORKDAY.end; start += 15) {
+    const end = start + VISIT_MINUTES;
+    if (busy.every(([from, to]) => end + TRAVEL_GAP_MINUTES <= from || start >= to + TRAVEL_GAP_MINUTES)) return { start: hhmm(start), end: hhmm(end) };
+  }
+  return { note: `No open ${VISIT_MINUTES / 60}-hour block between 8:00 AM and 6:00 PM that day. Pick a time, or choose another day.` };
+}
+
 export async function scheduleJob(input: ScheduleJobInput): Promise<ScheduleJobResult> {
   const { supabase } = await requireAdmin();
   const { jobId, staffId, day, kind, start, end, override } = input;

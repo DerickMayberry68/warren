@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { Check, MoreHorizontal, Play } from "lucide-react";
+import { Button } from "@warren/ui";
 import { useOptimistic, useState, useTransition } from "react";
 import { moveJob } from "./actions";
 import { centralInput, statuses, type CrewMember } from "@/lib/scheduling";
@@ -8,6 +10,18 @@ import { ScheduleJobButton } from "./schedule-dialog";
 
 type BoardJob = { id: string; job_number: number; title: string; customer_name: string; status: string; priority: string; source?: string; work_site?: string; completed_at?: string | null };
 type Status = keyof typeof statuses;
+
+// The obvious next step for each column, and the rarer moves kept in the card's "⋯" menu.
+// New jobs move forward only by being scheduled (a visit or shop days on the calendar).
+const nextStep: Partial<Record<Status, { to: Status; label: string }>> = {
+  scheduled: { to: "in_progress", label: "Start work" },
+  in_progress: { to: "completed", label: "Mark completed" },
+};
+const otherMoves: Partial<Record<Status, { to: Status; label: string }[]>> = {
+  scheduled: [{ to: "completed", label: "Mark completed" }],
+  in_progress: [{ to: "scheduled", label: "Back to Scheduled" }],
+  completed: [{ to: "in_progress", label: "Reopen" }],
+};
 
 export function ShopBoard({ jobs, canEdit, crew, today }: { jobs: BoardJob[]; canEdit: boolean; crew: CrewMember[]; today: string }) {
   const [board, applyMove] = useOptimistic(jobs, (current, move: { id: string; to: string }) => current.map(job => job.id === move.id
@@ -20,6 +34,7 @@ export function ShopBoard({ jobs, canEdit, crew, today }: { jobs: BoardJob[]; ca
   function move(id: string, to: string) {
     const job = board.find(item => item.id === id);
     if (!job || job.status === to) return;
+    if (to === "completed" && !window.confirm(`Mark job #${job.job_number} completed? Any visits or shop days it still has on the calendar will be marked completed too.`)) return;
     setResult({});
     startTransition(async () => {
       applyMove({ id, to });
@@ -32,7 +47,7 @@ export function ShopBoard({ jobs, canEdit, crew, today }: { jobs: BoardJob[]; ca
       {result.error && <p role="alert" className="mb-4 rounded-md border border-accent/25 bg-accent/5 p-3 text-danger">{result.error}</p>}
       {result.message && <p className="mb-4 rounded-md bg-green-800/10 p-3">{result.message}</p>}
     </div>
-    {canEdit && <p className="mb-4 text-sm text-muted">Drag a card to another column to change its progress, or use the “Move to” menu on the card. Use “Schedule” on a New job to put it on an employee&apos;s day.</p>}
+    {canEdit && <p className="mb-4 text-sm text-muted">Use the button on each card for its next step (Schedule, Start work, Mark completed), or drag a card to another column. Other moves are in the card&apos;s ⋯ menu.</p>}
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
       {(Object.entries(statuses) as [Status, string][]).map(([value, status]) => {
         // The Completed lane shows only today's finished work, so the office can follow the crew's day.
@@ -67,12 +82,30 @@ function BoardCard({ job, canEdit, dragging, crew, today, onDragStart, onDragEnd
       <strong className="mt-2 block">{job.title}</strong>
       <span className="mt-1 block text-sm">{job.customer_name}</span>
     </Link>
-    {canEdit && <label className="flex items-center gap-2 border-t border-line/10 px-4 py-2 text-xs text-muted">Move to
-      <select value={job.status} onChange={event => onMove(event.target.value)} aria-label={`Move job #${job.job_number} to`}
-        className="min-w-0 flex-1 rounded border border-line/25 bg-white px-2 py-1 text-ink focus-visible:outline-2 focus-visible:outline-accent">
-        {Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </select>
-    </label>}
-    {canEdit && job.status === "new" && <div className="border-t border-line/10 px-4 py-2"><ScheduleJobButton job={job} crew={crew} defaultDay={today} /></div>}
+    {canEdit && (job.status === "new" || nextStep[job.status as Status] || otherMoves[job.status as Status]) &&
+      <div className="flex items-center justify-between gap-2 border-t border-line/10 px-4 py-2">
+        {job.status === "new"
+          ? <ScheduleJobButton job={job} crew={crew} defaultDay={today} />
+          : nextStep[job.status as Status]
+            ? <Button size="sm" variant="secondary" onClick={() => onMove(nextStep[job.status as Status]!.to)}>
+                {nextStep[job.status as Status]!.to === "completed" ? <Check size={15} aria-hidden="true" /> : <Play size={15} aria-hidden="true" />}
+                {nextStep[job.status as Status]!.label}
+              </Button>
+            : <span />}
+        {otherMoves[job.status as Status] && <MoreMoves number={job.job_number} moves={otherMoves[job.status as Status]!} onMove={onMove} />}
+      </div>}
   </div>;
+}
+
+/** Small "⋯" menu for the less common moves, kept off the card so the next step stays obvious. */
+function MoreMoves({ number, moves, onMove }: { number: number; moves: { to: string; label: string }[]; onMove: (to: string) => void }) {
+  return <details className="relative">
+    <summary className="list-none cursor-pointer rounded-md p-1.5 text-muted hover:bg-line/10 hover:text-ink focus-visible:outline-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden" aria-label={`More actions for job #${number}`}>
+      <MoreHorizontal size={18} aria-hidden="true" />
+    </summary>
+    <div className="absolute right-0 z-10 mt-1 grid min-w-44 rounded-md border border-line/15 bg-paper p-1 shadow-lg">
+      {moves.map(move => <button key={move.to} type="button" className="rounded px-3 py-2 text-left text-sm hover:bg-line/10"
+        onClick={event => { (event.currentTarget.closest("details") as HTMLDetailsElement).open = false; onMove(move.to); }}>{move.label}</button>)}
+    </div>
+  </details>;
 }
