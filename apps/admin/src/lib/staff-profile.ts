@@ -1,3 +1,5 @@
+import { normalizePhone } from "@warren/ui";
+
 export type StaffProfile = {
   first_name: string;
   last_name: string;
@@ -11,8 +13,10 @@ export function readStaffProfile(form: FormData): { profile: StaffProfile; error
   if (!profile.first_name || !profile.last_name) return { profile, error: "First name and last name are required." };
   if (profile.first_name.length > 100 || profile.last_name.length > 100) return { profile, error: "Names must be 100 characters or fewer." };
   if (profile.job_title.length > 100) return { profile, error: "Job title must be 100 characters or fewer." };
-  if (profile.phone && (!/^[\d\s()+.\-x#]{7,40}$/i.test(profile.phone) || profile.phone.replace(/\D/g, "").length < 7 || profile.phone.replace(/\D/g, "").length > 20)) {
-    return { profile, error: "Enter a valid phone number, or leave it blank." };
+  if (profile.phone) {
+    const phone = normalizePhone(profile.phone);
+    if (!phone) return { profile, error: "Enter a 10-digit phone number, like (870) 423-2037, or leave it blank." };
+    profile.phone = phone;
   }
   return { profile };
 }

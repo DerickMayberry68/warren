@@ -1,17 +1,14 @@
 "use client";
 
 import { useActionState, useState } from "react";
-import { Alert, Button, Field, Input, Select, Textarea, displayPhone, formatPhoneInput } from "@warren/ui";
+import { Alert, Button, Field, Input, Select, Textarea } from "@warren/ui";
+import { PhoneField } from "@/components/phone-field";
 import { saveJob, saveBooking, finishBooking, saveDailyLimit, type ScheduleState } from "./actions";
 import { statuses, centralInput, centralToday, type Job, type Booking, type CrewMember } from "@/lib/scheduling";
 
 function Result({state}:{state:ScheduleState}) { return <div aria-live="polite" className="mt-3 grid gap-2">{state.error && <Alert tone="error">{state.error}</Alert>}{state.message && <Alert tone="success">{state.message}</Alert>}</div>; }
 function TextField({label,name,value,required=false,type="text",max=500}:{label:string;name:string;value?:string|null;required?:boolean;type?:string;max?:number}) { return <Field label={label}><Input name={name} type={type} defaultValue={value??""} required={required} maxLength={max}/></Field>; }
 
-function PhoneField({label,name,value}:{label:string;name:string;value?:string|null}) {
-  const [phone,setPhone]=useState(()=>value?displayPhone(value):"");
-  return <Field label={label}><Input name={name} type="tel" inputMode="tel" autoComplete="tel" placeholder="(870) 423-2037" value={phone} onChange={event=>setPhone(formatPhoneInput(event.target.value))} required maxLength={14} pattern="\(\d{3}\) \d{3}-\d{4}" title="10-digit phone number, like (870) 423-2037"/></Field>;
-}
 
 export function DailyLimitForm({limit}:{limit:number}) {
   const [state,action,pending]=useActionState(saveDailyLimit,{});

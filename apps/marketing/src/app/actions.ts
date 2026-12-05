@@ -39,7 +39,8 @@ export async function submitContact(
 
   const name = readRequiredString(formData, "name");
   const email = readRequiredString(formData, "email");
-  const phone = readRequiredString(formData, "phone");
+  const rawPhone = readRequiredString(formData, "phone");
+  const phone = rawPhone ? normalizePhone(rawPhone) : null;
   const service = readRequiredString(formData, "service") || "General inquiry";
   const message = readRequiredString(formData, "message");
 
@@ -57,13 +58,20 @@ export async function submitContact(
     };
   }
 
+  if (rawPhone && !phone) {
+    return {
+      ok: false,
+      message: "Please enter a 10-digit phone number, or leave it blank.",
+    };
+  }
+
   try {
     const supabase = await createClient();
     const { error } = await supabase.from("contacts").insert({
       email,
       message,
       name,
-      phone: phone || null,
+      phone,
       service,
       source: "marketing",
       status: "new",

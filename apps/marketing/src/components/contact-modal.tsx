@@ -370,6 +370,7 @@ function OrderForm({ onDone }: { onDone: () => void }) {
 /** General question or quote request: saved to inquiries, not the schedule. */
 function QuestionForm({ onDone }: { onDone: () => void }) {
   const [state, formAction, pending] = useActionState(submitContact, initialState);
+  const [phone, setPhone] = useState("");
 
   if (state.ok) {
     return <Sent message={state.message} onDone={onDone} />;
@@ -392,8 +393,20 @@ function QuestionForm({ onDone }: { onDone: () => void }) {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <label className={labelClass}>
-          Phone
-          <input autoComplete="tel" className={inputClass} name="phone" type="tel" />
+          Phone <span className="font-normal opacity-70">(optional)</span>
+          <input
+            autoComplete="tel"
+            className={inputClass}
+            inputMode="tel"
+            maxLength={14}
+            name="phone"
+            onChange={(event) => setPhone(formatPhoneInput(event.target.value))}
+            pattern="\(\d{3}\) \d{3}-\d{4}"
+            placeholder="(870) 555-0123"
+            title="10-digit phone number"
+            type="tel"
+            value={phone}
+          />
         </label>
         <label className={labelClass}>
           Service

@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { Alert, Button, Field, Input, Select } from "@warren/ui";
 import { addStaff, changeRole, newSetupLink, updateStaffProfile, type StaffState } from "./actions";
 import type { StaffProfile } from "@/lib/staff-profile";
+import { PhoneField } from "@/components/phone-field";
 
 function Result({ state }: { state: StaffState }) {
   const [copied, setCopied] = useState(false);
@@ -44,7 +45,7 @@ function ProfileFields({ profile }: { profile?: StaffProfile }) {
   return <>
     <Field label="First name"><Input name="first_name" defaultValue={profile?.first_name} maxLength={100} autoComplete="off" required /></Field>
     <Field label="Last name"><Input name="last_name" defaultValue={profile?.last_name} maxLength={100} autoComplete="off" required /></Field>
-    <Field label="Phone (optional)"><Input name="phone" type="tel" defaultValue={profile?.phone} maxLength={40} autoComplete="off" /></Field>
+    <PhoneField label="Phone (optional)" name="phone" value={profile?.phone} required={false} />
     <Field label="Job title (optional)"><Input name="job_title" defaultValue={profile?.job_title} maxLength={100} autoComplete="off" /></Field>
   </>;
 }

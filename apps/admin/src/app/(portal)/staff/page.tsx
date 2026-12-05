@@ -1,3 +1,4 @@
+import { displayPhone } from "@warren/ui";
 import { createAdminClient } from "@warren/supabase/admin";
 import { requireAdmin } from "@/lib/auth";
 import { AddStaffForm, StaffControls, StaffProfileForm } from "./staff-forms";
@@ -34,7 +35,7 @@ export default async function StaffPage() {
             <div><h3 className="break-words font-semibold">{name || person.email}</h3>
               {name && <p className="mt-1 break-all text-sm text-muted">{person.email}</p>}
               {profile.job_title && <p className="mt-2 text-sm">{profile.job_title}</p>}
-              {profile.phone && <p className="mt-2 text-sm">{profile.phone}</p>}
+              {profile.phone && <p className="mt-2 text-sm"><a href={`tel:${profile.phone.replace(/[^\d+]/g, "")}`} className="underline underline-offset-4">{displayPhone(profile.phone)}</a></p>}
               <p className="mt-2 text-sm text-muted">{person.last_sign_in_at ? "Has signed in" : "Awaiting first sign-in"}</p>
               <StaffProfileForm id={person.id} email={person.email ?? ""} profile={profile} />
             </div>
