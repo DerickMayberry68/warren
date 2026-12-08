@@ -16,17 +16,17 @@ it("preserves fleet capacity, pinned visits, urgency and solution validation", (
     { id: "j2", point: { lat: 36.0, lng: -93.9 }, urgent: true, durationMinutes: 120 },
     { id: "j3", point: { lat: 35.9, lng: -94.0 }, urgent: false, durationMinutes: 120 },
   ];
-  
+
   const built = buildFleetRequest({ depot, vehicles, jobs });
   const { model } = built.body;
-  
+
   // Full days are dropped; the remaining vehicles keep their order.
   assert.deepEqual(built.vehicles.map(v => `${v.staffId}|${v.day}`), ["a|2026-12-07", "a|2026-12-08"]);
   assert.equal(model.vehicles.length, 2);
   assert.equal(model.vehicles[0].loadLimits.jobs.maxLoad, "2");
   assert.equal(model.vehicles[0].fixedCost, FLEET_COSTS.vehicleUsed);
   assert.deepEqual(model.vehicles[0].startLocation, { latitude: 36.11, longitude: -93.74 });
-  
+
   // New jobs: optional, one unit of the daily limit, and a cost for the later day only (urgent costs more).
   assert.equal(model.shipments[0].penaltyCost, FLEET_COSTS.skip);
   assert.equal(model.shipments[1].penaltyCost, FLEET_COSTS.skipUrgent);
@@ -36,7 +36,7 @@ it("preserves fleet capacity, pinned visits, urgency and solution validation", (
   assert.deepEqual(model.shipments[1].costsPerVehicle, [FLEET_COSTS.urgentDayDelay]);
   assert(Array.isArray(model.shipments[0].deliveries));
   assert.equal(model.shipments[0].deliveries[0].duration, "7200s");
-  
+
   // A booked visit with a map point is pinned to its employee and time; one without a point blocks time as a break.
   const fixedStop = model.shipments[3];
   assert(Array.isArray(fixedStop.deliveries));
@@ -47,7 +47,7 @@ it("preserves fleet capacity, pinned visits, urgency and solution validation", (
   assert.deepEqual(model.vehicles[0].breakRule.breakRequests, [{ earliestStartTime: day("07", 13), latestStartTime: day("07", 13), minDuration: "3600s" }]);
   assert.equal(model.globalStartTime, day("07", 8));
   assert.equal(model.globalEndTime, day("08", 18));
-  
+
   // Reading results: Google omits zero-valued indices (vehicle 0, shipment 0).
   const response = { routes: [
     { visits: [{ startTime: day("07", 8) }, { shipmentIndex: 3, startTime: day("07", 9) }, { shipmentIndex: 1, startTime: day("07", 11) }],
@@ -59,5 +59,5 @@ it("preserves fleet capacity, pinned visits, urgency and solution validation", (
   assert.deepEqual(placements.map(p => [p.jobId, p.staffId, p.day, p.stop, p.stops, p.driveMinutes, p.fromShop]),
     [["j1", "a", "2026-12-07", 1, 3, 25, true], ["j2", "a", "2026-12-07", 3, 3, 15, false]]);
   assert.throws(() => readFleetSolution({ routes: [response.routes[0], response.routes[0]] }, built, jobs), /Invalid fleet routing result/);
-  
+
 });
