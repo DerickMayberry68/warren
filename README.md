@@ -106,7 +106,7 @@ The scheduling migrations are applied to the linked remote project. The app
 changes are local and not yet committed or deployed. Verification includes:
 
 ```bash
-node scripts/test-scheduling-time.mjs
+npm test -- --project admin
 supabase db query --linked --file supabase/tests/scheduling_access.sql
 ```
 
@@ -258,3 +258,18 @@ remote role persistence, staff/anonymous management-page denial, and hidden
 management navigation for staff. The disposable test account was removed.
 
 The private portal uses a shared grouped sidebar and account header across the dashboard, schedule, jobs, inquiries, staff, and password settings. This layout retains Warren branding and does not change the marketing site.
+
+## Automated tests
+
+Use Node 24.15+ (24.x) or Node 26+; `.nvmrc` and CI use 24.15.0. Install dependencies with `npm ci`.
+
+- `npm test`: run all Vitest unit/component tests once.
+- `npm run test:watch`: rerun affected tests while editing.
+- `npm run test:coverage`: produce console, HTML (`coverage/index.html`) and LCOV reports.
+- `npm test -- --project admin`: run one workspace; other project names are `marketing`, `ui`, `db`, and `supabase`.
+
+Tests live beside source files as `*.test.ts` or `*.test.tsx`. Pure logic uses Node; component tests opt into jsdom with `// @vitest-environment jsdom`. React Testing Library handles rendering, user interactions and cleanup. Workspace TypeScript aliases are resolved by each project's configuration.
+
+The previous scheduling-time and fleet-assignment scripts are now Vitest tests with their original assertions preserved. Additional tests cover assignment capacity/priority/conflicts, phone normalization and form validation, and the marketing return-to-top interaction. Tests do not require credentials or live services.
+
+GitHub Actions runs coverage on pull requests and pushes to `main` and uploads the report. Coverage includes untested source files; no arbitrary threshold is enforced yet. Real sign-in, async Server Components and live database permissions still need separate integration/end-to-end checks; these unit tests do not replace them.
