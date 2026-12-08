@@ -1,0 +1,111 @@
+
+> warren@0.1.0 test:coverage
+> vitest run --coverage --reporter=dot
+
+(node:12060) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+ RUN  v5.1.2 C:/Users/deric/source/repos/StudioXConsulting/Projects/Warren
+      Coverage enabled with v8
+
+·······················
+
+ Test Files  6 passed (6)
+      Tests  23 passed (23)
+   Start at  10:57:42
+   Duration  2.55s (setup 37%, environment 33%, tests 11%, transform 9%, import 7%, worker 4%)
+
+ % Coverage report from v8
+-------------------|---------|----------|---------|---------|-------------------
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
+-------------------|---------|----------|---------|---------|-------------------
+All files          |    10.5 |     6.27 |   10.65 |   11.11 |                   
+ apps/admin/src    |       0 |      100 |       0 |       0 |                   
+  proxy.ts         |       0 |      100 |       0 |       0 | 5-8               
+ .../admin/src/app |       0 |      100 |       0 |       0 |                   
+  layout.tsx       |       0 |      100 |       0 |       0 | 8-31              
+ ...c/app/(portal) |       0 |        0 |       0 |       0 |                   
+  layout.tsx       |       0 |        0 |       0 |       0 | 7-9               
+  loading.tsx      |       0 |      100 |       0 |       0 | 2                 
+  page.tsx         |       0 |        0 |       0 |       0 | 8-21              
+ ...(portal)/leads |       0 |      100 |       0 |       0 |                   
+  page.tsx         |       0 |      100 |       0 |       0 | 4                 
+ .../route-planner |       0 |        0 |       0 |       0 |                   
+  actions.ts       |       0 |        0 |       0 |       0 | 1-175             
+  page.tsx         |       0 |        0 |       0 |       0 | 10-76             
+  planner.tsx      |       0 |        0 |       0 |       0 | 1-289             
+ ...rtal)/schedule |       0 |        0 |       0 |       0 |                   
+  actions.ts       |       0 |        0 |       0 |       0 | 1-234             
+  board.tsx        |       0 |        0 |       0 |       0 | 1-108             
+  calendar.tsx     |       0 |        0 |       0 |       0 | 7-69              
+  forms.tsx        |       0 |        0 |       0 |       0 | 1-62              
+  page.tsx         |       0 |        0 |       0 |       0 | 12-105            
+  ...le-dialog.tsx |       0 |        0 |       0 |       0 | 1-87              
+ ...le/auto-assign |       0 |        0 |       0 |       0 |                   
+  actions.ts       |       0 |        0 |       0 |       0 | 1-229             
+  auto-assign.tsx  |       0 |        0 |       0 |       0 | 1-92              
+  page.tsx         |       0 |      100 |       0 |       0 | 8-16              
+ ...dule/jobs/[id] |       0 |        0 |       0 |       0 |                   
+  page.tsx         |       0 |        0 |       0 |       0 | 10-35             
+ ...)/set-password |       0 |        0 |       0 |       0 |                   
+  actions.ts       |       0 |        0 |       0 |       0 | 1-15              
+  page.tsx         |       0 |      100 |       0 |       0 | 6-7               
+  ...word-form.tsx |       0 |        0 |       0 |       0 | 1-9               
+ ...(portal)/staff |       0 |        0 |       0 |       0 |                   
+  actions.ts       |       0 |        0 |       0 |       0 | 1-115             
+  page.tsx         |       0 |        0 |       0 |       0 | 8-34              
+  staff-forms.tsx  |       0 |        0 |       0 |       0 | 1-71              
+ .../access-denied |       0 |        0 |       0 |       0 |                   
+  page.tsx         |       0 |        0 |       0 |       0 | 8-12              
+ ...p/auth/confirm |       0 |        0 |       0 |       0 |                   
+  route.ts         |       0 |        0 |       0 |       0 | 5-21              
+ .../src/app/login |       0 |        0 |       0 |       0 |                   
+  actions.ts       |       0 |        0 |       0 |       0 | 1-31              
+  login-form.tsx   |       0 |        0 |       0 |       0 | 1-9               
+  page.tsx         |       0 |        0 |       0 |       0 | 7-11              
+ ...src/components |    8.77 |     6.81 |      12 |   11.76 |                   
+  ...-requests.tsx |       0 |        0 |       0 |       0 | 5-8               
+  live-refresh.tsx |       0 |        0 |       0 |       0 | 1-29              
+  portal-shell.tsx |       0 |        0 |       0 |       0 | 1-39              
+ .../admin/src/lib |    43.5 |    39.16 |   45.88 |   44.64 |                   
+  auth.ts          |       0 |        0 |       0 |       0 | 7-21              
+  auto-assign.ts   |   79.27 |    73.77 |   84.21 |   83.78 | ...,61-68,112-113 
+  email.ts         |       0 |        0 |       0 |       0 | 7-27              
+  fleet-assign.ts  |   98.21 |    88.09 |     100 |     100 | 73-82,134,145-148 
+  ...le-routing.ts |       0 |        0 |       0 |       0 | 26-204            
+  ...e-viewport.ts |       0 |        0 |       0 |       0 | 6-40              
+  route-visits.ts  |       0 |        0 |       0 |       0 | 6-19              
+  schedule-data.ts |       0 |        0 |       0 |       0 | 7-16              
+  scheduling.ts    |   77.77 |    70.58 |    62.5 |   77.27 | 10,30-35          
+  staff-profile.ts |       0 |        0 |       0 |       0 | 11-26             
+ ...keting/src/app |       0 |        0 |       0 |       0 |                   
+  actions.ts       |       0 |        0 |       0 |       0 | 1-160             
+  layout.tsx       |       0 |      100 |       0 |       0 | 6-27              
+  page.tsx         |       0 |      100 |       0 |       0 | 19-161            
+ ...src/components |   11.45 |     4.25 |   12.19 |   12.22 |                   
+  ...act-modal.tsx |       0 |        0 |       0 |       0 | 1-421             
+  ...-showcase.tsx |       0 |        0 |       0 |       0 | 1-110             
+  ...d-rotator.tsx |       0 |        0 |       0 |       0 | 1-31              
+  warren-logo.tsx  |       0 |        0 |       0 |       0 | 12-17             
+ packages/db/src   |       0 |        0 |       0 |       0 |                   
+  client.ts        |       0 |        0 |       0 |       0 | 7-23              
+  schema.ts        |       0 |      100 |     100 |       0 | 3                 
+ ...s/supabase/src |       0 |        0 |       0 |       0 |                   
+  admin.ts         |       0 |        0 |       0 |       0 | 6-9               
+  client.ts        |       0 |      100 |       0 |       0 | 6-8               
+  env.ts           |       0 |        0 |       0 |       0 | 2-11              
+  proxy.ts         |       0 |        0 |       0 |       0 | 7-49              
+  server.ts        |       0 |      100 |       0 |       0 | 7-18              
+  types.ts         |       0 |      100 |     100 |       0 | 405               
+ ...src/primitives |      50 |    13.33 |   28.57 |   53.84 |                   
+  alert.tsx        |      50 |        0 |       0 |      50 | 14                
+  button.tsx       |   42.85 |        0 |       0 |      50 | 26-42             
+  field.tsx        |      60 |    33.33 |      50 |      60 | 21-25             
+-------------------|---------|----------|---------|---------|-------------------
+
+=============================== Coverage summary ===============================
+Statements   : 10.5% ( 201/1914 )
+Branches     : 6.27% ( 115/1833 )
+Functions    : 10.65% ( 54/507 )
+Lines        : 11.11% ( 158/1421 )
+================================================================================
